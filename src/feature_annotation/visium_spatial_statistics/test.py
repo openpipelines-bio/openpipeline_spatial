@@ -285,6 +285,7 @@ def test_output_compression(run_component, input_path, output_path):
 def test_other_modalities_unchanged(run_component, input_path, output_path, tmp_path):
     mdata = md.read_h5mu(input_path)
     prot = mdata["rna"][:, :5].copy()
+    prot.var_names = [f"prot_{i}" for i in range(prot.n_vars)]
     multi_input = str(tmp_path / "multi_modal_input.h5mu")
     md.MuData({"rna": mdata["rna"], "prot": prot}).write_h5mu(multi_input)
 
