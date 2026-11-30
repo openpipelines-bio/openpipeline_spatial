@@ -3232,7 +3232,7 @@ meta = [
     "engine" : "docker",
     "output" : "/home/runner/work/openpipeline_spatial/openpipeline_spatial/target/_test/nextflow/test_workflows/spatial_domains/nichecompass_leiden_test",
     "viash_version" : "0.9.7",
-    "git_commit" : "ddaa665de6e056e1f488d15e92cc80ebbe81b7c3",
+    "git_commit" : "bf3eb208cbecb74b6ab716bc2df1197fd7b8a1c2",
     "git_remote" : "https://github.com/openpipelines-bio/openpipeline_spatial"
   },
   "package_config" : {

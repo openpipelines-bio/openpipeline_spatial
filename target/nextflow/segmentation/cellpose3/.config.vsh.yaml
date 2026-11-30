@@ -244,6 +244,35 @@ argument_groups:
     direction: "input"
     multiple: false
     multiple_sep: ";"
+  - type: "integer"
+    name: "--tile_size"
+    description: "Size (in pixels) of the square tiles the image is split into for\n\
+      segmentation. Each tile is segmented separately, which keeps the\nmemory use\
+      \ bounded for whole-slide images. An image that is\nsmaller than one tile is\
+      \ segmented in a single pass. Larger tiles\nneed more memory (and GPU memory)\
+      \ but have fewer tile borders.\n"
+    info: null
+    default:
+    - 4096
+    required: false
+    min: 1
+    direction: "input"
+    multiple: false
+    multiple_sep: ";"
+  - type: "integer"
+    name: "--tile_overlap"
+    description: "Number of pixels each tile is extended by on every side, so that\n\
+      cells on a tile border are seen in full. Must be larger than the\nlargest expected\
+      \ cell diameter (in pixels); cells larger than this\nmay be cut off at tile\
+      \ borders.\n"
+    info: null
+    default:
+    - 128
+    required: false
+    min: 0
+    direction: "input"
+    multiple: false
+    multiple_sep: ";"
 - name: "Outputs"
   arguments:
   - type: "file"
@@ -282,10 +311,12 @@ description: "Segment cells or nuclei from a spatial image using Cellpose3.\n\nR
   \ segmentation models (or a custom pretrained model) on\nit, producing an instance\
   \ segmentation mask. The resulting mask is written\nback into the SpatialData object\
   \ as a new labels element, aligned to the\ninput image's coordinate transformations.\n\
-  \n**Memory.** The full-resolution image is loaded into memory and segmented\nin\
-  \ a single pass, so whole-slide images (e.g. a full Xenium\n`morphology_focus`)\
-  \ need tens of GB of RAM. Crop large images into regions\nfirst, e.g. with `spatialdata.bounding_box_query`\
-  \ or run the component with large memory allocation.\n"
+  \n**Whole-slide images.** The image is segmented in overlapping square\ntiles (`--tile_size`,\
+  \ `--tile_overlap`), so only one tile is loaded and\nsegmented at a time. The overlap\
+  \ gives cells on a tile border their full\ncontext. Images that fit in a single\
+  \ tile are segmented in one pass, exactly \nas without tiling. Note that the full-size\
+  \ output mask is still held in \nmemory (4 bytes per pixel, e.g. ~5 GB for a 40k\
+  \ x 30k pixel Xenium image).\n"
 test_resources:
 - type: "python_script"
   path: "test.py"
@@ -438,7 +469,7 @@ build_info:
   output: "target/nextflow/segmentation/cellpose3"
   executable: "target/nextflow/segmentation/cellpose3/main.nf"
   viash_version: "0.9.7"
-  git_commit: "ddaa665de6e056e1f488d15e92cc80ebbe81b7c3"
+  git_commit: "bf3eb208cbecb74b6ab716bc2df1197fd7b8a1c2"
   git_remote: "https://github.com/openpipelines-bio/openpipeline_spatial"
 package_config:
   name: "openpipeline_spatial"

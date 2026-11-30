@@ -460,9 +460,9 @@ RUN pip install --upgrade pip && \
 
 LABEL org.opencontainers.image.authors="Mirte De Temmerman"
 LABEL org.opencontainers.image.description="Companion container for running component cellcharter cluster"
-LABEL org.opencontainers.image.created="2026-11-30T09:01:51Z"
+LABEL org.opencontainers.image.created="2026-11-30T09:14:00Z"
 LABEL org.opencontainers.image.source="https://github.com/CSOgroup/cellcharter"
-LABEL org.opencontainers.image.revision="ddaa665de6e056e1f488d15e92cc80ebbe81b7c3"
+LABEL org.opencontainers.image.revision="bf3eb208cbecb74b6ab716bc2df1197fd7b8a1c2"
 LABEL org.opencontainers.image.version="build_main"
 
 VIASHDOCKER
