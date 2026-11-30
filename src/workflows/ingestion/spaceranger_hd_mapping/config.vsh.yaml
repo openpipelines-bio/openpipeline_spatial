@@ -77,28 +77,55 @@ argument_groups:
         description: The Space Ranger output, converted to SpatialData (Zarr).
         required: true
         example: output.zarr
+      - name: "--output_table"
+        type: string
+        multiple: true
+        required: false
+        description: |
+          Names of the tables in the output SpatialData object. If given, there
+          must be one name for each loaded table. For `--mode bins`, this must be in
+          the same order as `--bin_size`. For `--mode segmented_cells`, the first
+          name is for the cell table and the second name is used for the nucleus
+          table if `--load_nucleus_segmentations` is set.
+
+          If not given, the cell table or a single bin table is named `table`.
+          Several bin tables and the nucleus table keep the `spatialdata-io` names
+          (e.g. `square_008um`, `nucleus_segmentations`).
+        example: [ table ]
       - name: "--mode"
         type: string
         description: |
           Which Space Ranger HD output to convert to SpatialData: `segmented_cells`
           (per-cell counts and cell boundary polygons) or `bins` (binned counts at
-          `--bin_size`). Segmentation is generally preferred, but binned output is
+          each `--bin_size`). Segmentation is generally preferred, but binned output is
           available for compatibility.
         choices: [ segmented_cells, bins ]
         default: segmented_cells
       - name: "--bin_size"
         type: integer
-        description: Bin size in microns to convert when `--mode bins`.
-        choices: [ 2, 8, 16 ]
-        default: 8
+        multiple: true
+        description: |
+          Bin sizes in microns to convert when `--mode bins`, each to its own
+          table. Each bin size must be in the Space Ranger output (2, 8, 16 or
+          `--custom_bin_size`).
+        default: [ 8 ]
+      - name: "--load_nucleus_segmentations"
+        type: boolean
+        default: false
+        description: |
+          Also convert the nucleus segmentation when `--mode segmented_cells`, as
+          an extra table after the cell table. Needs the nucleus segmentation files
+          in the Space Ranger output.
       - name: "--output_type"
         type: string
-        description: Which count matrix to convert (`filtered` or `raw`). Applies to both modes.
+        description: |
+          Which binned count matrix to convert (`filtered` or `raw`) when
+          `--mode bins`. Cells are always converted from the filtered matrix.
         choices: [ filtered, raw ]
         default: filtered
       - name: "--output_layer"
         type: string
-        description: If provided, store the counts as a named layer in addition to `.X`.
+        description: If provided, store the counts of each table as a named layer in addition to `.X`.
         required: false
       - name: "--dataset_id"
         type: string
@@ -120,7 +147,7 @@ argument_groups:
         type: string
         description: Use if the slide serial number and area are unknown.
         required: false
-        choices: [visium-1, visium-2, visium-2-large, visium-hd]
+        choices: [visium-1, visium-2, visium-2-large, visium-hd, visium-hd-large]
       - name: --slidefile
         type: file
         description: Slide design file for offline use
@@ -157,8 +184,11 @@ argument_groups:
         max: 10
       - name: --reorient_images
         type: boolean
-        default: true
-        description: Whether to rotate and mirror image to align fiducial pattern
+        required: false
+        description: |
+          Whether to rotate and mirror the image to align the fiducial pattern.
+          Cannot be used with --loupe_alignment. When unset, Space Ranger
+          applies its default (true).
       - name: --loupe_alignment
         type: file
         description: |
@@ -172,8 +202,7 @@ argument_groups:
     arguments:
       - name: --create_bam
         type: boolean
-        required: false
-        default: false
+        default: true
         description: Enable or disable BAM file generation.
       - name: --nosecondary
         type: boolean_true
@@ -190,8 +219,10 @@ argument_groups:
         min: 1
       - name: --filter_probes
         type: boolean
-        default: true
-        description: Whether to filter the probe set using the "included" column
+        required: false
+        description: |
+          Whether to filter the probe set using the "included" column. Requires
+          --probe_set. When unset, Space Ranger applies its default (true).
       - name: --custom_bin_size
         type: integer
         description: Bin Visium HD data to an additional custom size in microns (4-100, even).
@@ -201,12 +232,15 @@ argument_groups:
         type: boolean
         required: false
         description: |
-          Include intronic reads in the count. When unset, Space Ranger applies its own default
-          (true for Visium HD 3' and Visium v1, false otherwise).
+          Include intronic reads in the count. When unset, Space Ranger applies
+          its default (true).
       - name: --nucleus_segmentation
         type: boolean
         required: false
-        description: Enable or disable nucleus/cell segmentation (on by default when an H&E image is given).
+        description: |
+          Enable or disable nucleus and cell segmentation. If set, requires an
+          H&E --image. When unset, Space Ranger segments if an H&E image is
+          provided, and skips segmentation otherwise.
       - name: --cell_annotation_model
         type: string
         required: false
@@ -230,18 +264,31 @@ argument_groups:
         type: file
         required: false
         description: |
-          Custom nucleus segmentation mask to use instead of the built-in algorithm.
-          Requires --nucleus_expansion_distance_micron.
+          Custom nucleus or cell segmentation to use instead of the built-in
+          algorithm. Accepts a TIFF image (16- or 32-bit grayscale), an NPY file
+          (uint32 matrix), a GeoJSON or a CSV file. TIFF, NPY and GeoJSON
+          coordinates must match the microscope image (--image). Requires
+          --nucleus_expansion_distance_micron (set to 0 for a cell mask). Cannot
+          be used with --max_nucleus_diameter_px.
         example: "nucleus_segmentation.geojson"
       - name: --nucleus_expansion_distance_micron
         type: double
         required: false
-        description: Distance in microns to expand each nucleus to approximate the cell boundary.
+        description: |
+          Maximum distance in microns from a segmented nucleus at which a
+          barcode is assigned to that nucleus, to approximate the cell boundary.
+          Required with --custom_segmentation_file (set to 0 if the file is a
+          cell mask). When unset, Space Ranger applies its default (8).
       - name: --max_nucleus_diameter_px
         type: integer
         required: false
-        description: Maximum nucleus diameter in pixels, for samples with exceptionally large cells.
+        description: |
+          Maximum nucleus diameter in pixels of the tissue image. Likely only
+          needs to be set for samples with exceptionally large cells. Cannot be
+          used with --custom_segmentation_file. When unset, Space Ranger applies
+          its default (256).
         min: 1
+        max: 1024
       - name: --umi_registration
         type: boolean
         required: false

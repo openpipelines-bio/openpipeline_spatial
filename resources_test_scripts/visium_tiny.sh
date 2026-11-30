@@ -59,8 +59,7 @@ viash run "$REPO_ROOT/src/convert/from_spaceranger_to_h5mu/config.vsh.yaml" -- \
 
 echo "> Conversion to H5MU complete"
 
-# Process dataset (QC, normalization, PCA), so downstream components have
-# .obs['total_counts'] and a PCA embedding to work with
+# Process dataset (QC, normalization, PCA) for use as a downstream-workflow test fixture
 nextflow run . \
   -main-script target/nextflow/workflows/multiomics/spatial_process_samples/main.nf \
   -profile docker \
