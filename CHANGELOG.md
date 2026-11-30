@@ -44,6 +44,8 @@
     Custom Space Ranger bin sizes are also accepted.
   - Add `--load_nucleus_segmentations` to also load the nucleus segmentation table and shapes with `--mode segmented_cells`.
 
+* `feature_annotation/visium_spatial_statistics`: Component to calculate tissue neighbourhood, local expression density, and position-based spatial statistics for Visium and Visium HD data (PR #79).
+
 ## MINOR CHANGES
 
 * `neighbors/spatial_neighborhood_graph`: Add `--input_obs_library_key` argument to compute the spatial neighborhood graph per library for multi-sample input (PR #72).
