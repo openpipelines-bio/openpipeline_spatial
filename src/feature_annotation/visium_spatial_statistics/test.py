@@ -165,6 +165,25 @@ def test_weighted_spatial_graph(run_component, input_path, tmp_path):
         np.testing.assert_allclose(weighted_obs[col], binary_obs[col])
 
 
+def test_dense_spatial_graph(run_component, input_path, tmp_path):
+    """A dense spatial graph gives the same neighbour metrics as a sparse one."""
+    mdata = md.read_h5mu(input_path)
+    sparse_graph = mdata["rna"].obsp["spatial_connectivities"]
+    mdata["rna"].obsp["spatial_connectivities"] = sparse_graph.toarray()
+    dense_input = str(tmp_path / "dense_input.h5mu")
+    mdata.write_h5mu(dense_input)
+
+    sparse_output = str(tmp_path / "sparse_output.h5mu")
+    dense_output = str(tmp_path / "dense_output.h5mu")
+    run_component(["--input", input_path, "--output", sparse_output])
+    run_component(["--input", dense_input, "--output", dense_output])
+
+    sparse_obs = md.read_h5mu(sparse_output)["rna"].obs
+    dense_obs = md.read_h5mu(dense_output)["rna"].obs
+    for col in ["spatial_n_neighbors", "spatial_local_expression_density"]:
+        np.testing.assert_allclose(dense_obs[col], sparse_obs[col])
+
+
 def test_custom_uns_spatial_stats(run_component, input_path, output_path):
     run_component(
         [
