@@ -459,9 +459,9 @@ RUN pip install --upgrade pip && \
 
 LABEL org.opencontainers.image.authors="Mirte De Temmerman"
 LABEL org.opencontainers.image.description="Companion container for running component test_workflows/spatial_domains scvi_cellcharter_test"
-LABEL org.opencontainers.image.created="2026-11-19T16:06:49Z"
+LABEL org.opencontainers.image.created="2026-11-30T09:01:50Z"
 LABEL org.opencontainers.image.source="https://github.com/openpipelines-bio/openpipeline_spatial"
-LABEL org.opencontainers.image.revision="59e59c9bd911f85719f12d5b9c2b6d8e405ae6f8"
+LABEL org.opencontainers.image.revision="ddaa665de6e056e1f488d15e92cc80ebbe81b7c3"
 LABEL org.opencontainers.image.version="build_main"
 
 VIASHDOCKER

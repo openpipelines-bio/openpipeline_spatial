@@ -3375,7 +3375,7 @@ meta = [
     "engine" : "docker|native",
     "output" : "/home/runner/work/openpipeline_spatial/openpipeline_spatial/target/nextflow/feature_annotation/spatial_autocorr",
     "viash_version" : "0.9.7",
-    "git_commit" : "59e59c9bd911f85719f12d5b9c2b6d8e405ae6f8",
+    "git_commit" : "ddaa665de6e056e1f488d15e92cc80ebbe81b7c3",
     "git_remote" : "https://github.com/openpipelines-bio/openpipeline_spatial"
   },
   "package_config" : {

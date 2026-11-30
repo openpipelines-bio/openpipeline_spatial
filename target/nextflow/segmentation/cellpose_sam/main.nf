@@ -3185,7 +3185,7 @@ meta = [
         {
           "type" : "double",
           "name" : "--max_size_fraction",
-          "description" : "Masks larger than this fraction of the total image size are\ndiscarded.\n",
+          "description" : "Masks larger than this fraction of the image size are discarded.\nWhen the image is split into tiles (see `--tile_size`), this is a\nfraction of the tile size (including its overlap margin) rather\nthan of the whole image.\n",
           "default" : [
             0.4
           ],
@@ -3280,6 +3280,32 @@ meta = [
           "direction" : "input",
           "multiple" : false,
           "multiple_sep" : ";"
+        },
+        {
+          "type" : "integer",
+          "name" : "--tile_size",
+          "description" : "Size (in pixels) of the square tiles the image is split into for\nsegmentation. Each tile is segmented separately, which keeps the\nmemory use bounded for whole-slide images. An image that is\nsmaller than one tile is segmented in a single pass. Larger tiles\nneed more memory (and GPU memory) but have fewer tile borders.\n",
+          "default" : [
+            4096
+          ],
+          "required" : false,
+          "min" : 1,
+          "direction" : "input",
+          "multiple" : false,
+          "multiple_sep" : ";"
+        },
+        {
+          "type" : "integer",
+          "name" : "--tile_overlap",
+          "description" : "Number of pixels each tile is extended by on every side, so that\ncells on a tile border are seen in full. Must be larger than the\nlargest expected cell diameter (in pixels); cells larger than this\nmay be cut off at tile borders.\n",
+          "default" : [
+            128
+          ],
+          "required" : false,
+          "min" : 0,
+          "direction" : "input",
+          "multiple" : false,
+          "multiple_sep" : ";"
         }
       ]
     },
@@ -3331,7 +3357,7 @@ meta = [
       "dest" : "nextflow_labels.config"
     }
   ],
-  "description" : "Segment cells or nuclei from a spatial image using Cellpose-SAM.\n\nReads an image element from a SpatialData Zarr store and runs Cellpose-SAM\n(Cellpose's SAM-based generalist segmentation model, the successor to\nCellpose3) on it, producing an instance segmentation mask. The resulting\nmask is written back into the SpatialData object as a new labels element,\naligned to the input image's coordinate transformations.\n\nUnlike Cellpose3, Cellpose-SAM is a single generalist model: it does not\nneed a cytoplasm/nuclear channel split (`channels`/`model_type` are gone)\nand works directly on images with an arbitrary number of channels, using\nat most the first three unless a specific subset is selected with\n`--channels`.\n",
+  "description" : "Segment cells or nuclei from a spatial image using Cellpose-SAM.\n\nReads an image element from a SpatialData Zarr store and runs Cellpose-SAM\n(Cellpose's SAM-based generalist segmentation model, the successor to\nCellpose3) on it, producing an instance segmentation mask. The resulting\nmask is written back into the SpatialData object as a new labels element,\naligned to the input image's coordinate transformations.\n\nUnlike Cellpose3, Cellpose-SAM is a single generalist model: it does not\nneed a cytoplasm/nuclear channel split (`channels`/`model_type` are gone)\nand works directly on images with an arbitrary number of channels, using\nat most the first three unless a specific subset is selected with\n`--channels`.\n\n**Whole-slide images.** The image is segmented in overlapping square\ntiles (`--tile_size`, `--tile_overlap`), so only one tile is loaded and\nsegmented at a time. The overlap gives cells on a tile border their full\ncontext. Images that fit in a single tile are segmented in one pass, exactly\nas without tiling. Note that the full-size output mask is still held in memory\n(4 bytes per pixel, e.g. ~5 GB for a 40k x 30k pixel Xenium image).\n",
   "test_resources" : [
     {
       "type" : "python_script",
@@ -3376,9 +3402,9 @@ meta = [
       "id" : "nextflow",
       "directives" : {
         "label" : [
-          "midcpu",
-          "highmem",
-          "highdisk",
+          "highcpu",
+          "veryhighmem",
+          "veryhighdisk",
           "gpu"
         ],
         "tag" : "$id"
@@ -3535,7 +3561,7 @@ meta = [
     "engine" : "docker",
     "output" : "/home/runner/work/openpipeline_spatial/openpipeline_spatial/target/nextflow/segmentation/cellpose_sam",
     "viash_version" : "0.9.7",
-    "git_commit" : "59e59c9bd911f85719f12d5b9c2b6d8e405ae6f8",
+    "git_commit" : "ddaa665de6e056e1f488d15e92cc80ebbe81b7c3",
     "git_remote" : "https://github.com/openpipelines-bio/openpipeline_spatial"
   },
   "package_config" : {
@@ -3582,13 +3608,15 @@ def innerWorkflowFactory(args) {
   def rawScript = '''set -e
 tempscript=".viash_script.py"
 cat > "$tempscript" << VIASHMAIN
+import math
 import sys
 import numpy as np
 import spatialdata as sd
+from scipy.ndimage import find_objects
 from xarray import DataTree
 from spatialdata.models import Labels2DModel
 from spatialdata.transformations import get_transformation
-from cellpose import models
+from cellpose import models, transforms
 from torch.cuda import is_available as cuda_is_available
 
 try:
@@ -3620,6 +3648,8 @@ par = {
   'device_type': $( if [ ! -z ${VIASH_PAR_DEVICE_TYPE+x} ]; then echo "r'${VIASH_PAR_DEVICE_TYPE//\\'/\\'\\"\\'\\"r\\'}'"; else echo None; fi ),
   'normalize_percentile_low': $( if [ ! -z ${VIASH_PAR_NORMALIZE_PERCENTILE_LOW+x} ]; then echo "float(r'${VIASH_PAR_NORMALIZE_PERCENTILE_LOW//\\'/\\'\\"\\'\\"r\\'}')"; else echo None; fi ),
   'normalize_percentile_high': $( if [ ! -z ${VIASH_PAR_NORMALIZE_PERCENTILE_HIGH+x} ]; then echo "float(r'${VIASH_PAR_NORMALIZE_PERCENTILE_HIGH//\\'/\\'\\"\\'\\"r\\'}')"; else echo None; fi ),
+  'tile_size': $( if [ ! -z ${VIASH_PAR_TILE_SIZE+x} ]; then echo "int(r'${VIASH_PAR_TILE_SIZE//\\'/\\'\\"\\'\\"r\\'}')"; else echo None; fi ),
+  'tile_overlap': $( if [ ! -z ${VIASH_PAR_TILE_OVERLAP+x} ]; then echo "int(r'${VIASH_PAR_TILE_OVERLAP//\\'/\\'\\"\\'\\"r\\'}')"; else echo None; fi ),
   'output': $( if [ ! -z ${VIASH_PAR_OUTPUT+x} ]; then echo "r'${VIASH_PAR_OUTPUT//\\'/\\'\\"\\'\\"r\\'}'"; else echo None; fi ),
   'output_labels': $( if [ ! -z ${VIASH_PAR_OUTPUT_LABELS+x} ]; then echo "r'${VIASH_PAR_OUTPUT_LABELS//\\'/\\'\\"\\'\\"r\\'}'"; else echo None; fi )
 }
@@ -3654,6 +3684,33 @@ from setup_logger import setup_logger
 
 logger = setup_logger()
 
+
+def global_normalization_bounds(
+    image_arr, channel_axis, percentiles, max_pixels=4_000_000
+):
+    """Intensity bounds (per model input channel) for the whole image.
+
+    Computed once on an evenly spaced subsample of the full image, so every
+    tile is rescaled with the same values. Cellpose's own image conversion
+    (\\`convert_image\\`) is applied to the subsample first, so the bounds are
+    computed on exactly the channels the model sees.
+    """
+    height, width = image_arr.shape[-2:]
+    stride = max(1, math.ceil(math.sqrt(height * width / max_pixels)))
+    sample = np.asarray(image_arr[..., ::stride, ::stride])
+    sample = transforms.convert_image(sample, channel_axis=channel_axis)
+    bounds = []
+    for c in range(sample.shape[-1]):
+        low, high = np.percentile(sample[..., c], percentiles)
+        if high <= low:
+            # Constant channel (e.g. an empty channel): leave its values
+            # unchanged, like Cellpose's own normalization does, instead of
+            # dividing by 0.
+            low, high = 0.0, 1.0
+        bounds.append([low, high])
+    return np.array(bounds, dtype=np.float32)
+
+
 ## Read data
 logger.info("Reading input data...")
 sdata = sd.read_zarr(par["input"])
@@ -3676,7 +3733,9 @@ if par["normalize_percentile_low"] >= par["normalize_percentile_high"]:
 # "scale0" node; single-scale images expose it directly via .data.
 if isinstance(image_element, DataTree):
     image_element = image_element["scale0"]["image"]
-image_arr = np.asarray(image_element.data)
+# Keep the image lazy (a dask array): a whole-slide image does not fit in
+# memory, so only one tile at a time is loaded further down.
+image_arr = image_element.data
 if image_arr.ndim == 3:
     channel_axis = 0
     n_channels = image_arr.shape[channel_axis]
@@ -3732,32 +3791,86 @@ else:
         gpu=use_gpu, pretrained_model=par["pretrained_model_name"]
     )
 
-## Run segmentation
-logger.info("Running Cellpose-SAM segmentation...")
-masks, flows, styles = model.eval(
-    image_arr,
-    batch_size=par["batch_size"],
-    channel_axis=channel_axis,
-    diameter=par["diameter"],
-    flow_threshold=par["flow_threshold"],
-    cellprob_threshold=par["cellprob_threshold"],
-    min_size=par["min_size"],
-    max_size_fraction=par["max_size_fraction"],
-    niter=par["niter"],
-    augment=par["augment"],
-    resample=par["resample"],
+## Set up tiling and normalization
+tile_size = par["tile_size"]
+overlap = par["tile_overlap"]
+height, width = image_arr.shape[-2:]
+tile_origins = [
+    (y0, x0) for y0 in range(0, height, tile_size) for x0 in range(0, width, tile_size)
+]
+percentiles = [par["normalize_percentile_low"], par["normalize_percentile_high"]]
+
+if len(tile_origins) == 1:
+    # The image fits in a single tile: let Cellpose compute the normalization
+    # percentiles on the image itself (identical to segmenting without tiling).
     # Cellpose's own default percentile range (1, 99) can land on a
     # still-zero pixel for mostly-background fluorescence images and
     # degenerate the normalization, so the range is configurable.
-    normalize={
-        "percentile": [
-            par["normalize_percentile_low"],
-            par["normalize_percentile_high"],
-        ]
-    },
-)
+    normalize = {"percentile": percentiles}
+else:
+    # Per-tile percentiles would rescale every tile differently (a tile that is
+    # mostly background would get its noise stretched into "cells"), so the
+    # intensity bounds are computed once for the whole image instead.
+    logger.info("Computing normalization bounds on the whole image...")
+    lowhigh = global_normalization_bounds(image_arr, channel_axis, percentiles)
+    logger.info(f"Normalization bounds per model input channel: {lowhigh.tolist()}")
+    normalize = {"lowhigh": lowhigh}
 
-n_objects = len(np.unique(masks)) - 1
+eval_kwargs = {
+    "batch_size": par["batch_size"],
+    "channel_axis": channel_axis,
+    "diameter": par["diameter"],
+    "flow_threshold": par["flow_threshold"],
+    "cellprob_threshold": par["cellprob_threshold"],
+    "min_size": par["min_size"],
+    "max_size_fraction": par["max_size_fraction"],
+    "niter": par["niter"],
+    "augment": par["augment"],
+    "resample": par["resample"],
+    "normalize": normalize,
+}
+
+## Run segmentation
+logger.info(
+    f"Running Cellpose-SAM segmentation on {len(tile_origins)} tile(s) of at "
+    f"most {tile_size}x{tile_size} pixels (+{overlap} pixels overlap)..."
+)
+masks = np.zeros((height, width), dtype=np.uint32)
+next_label = 1
+for tile_idx, (y0, x0) in enumerate(tile_origins, start=1):
+    # Each tile has a "core" (y0:y1, x0:x1); the tiles' cores together cover
+    # the image without overlapping. The model is run on the core plus an
+    # overlap margin, so that cells crossing the core's border are seen in
+    # full. A cell is only kept by the tile whose core contains the centre of
+    # the cell's bounding box, so no cell is kept twice.
+    y1, x1 = min(y0 + tile_size, height), min(x0 + tile_size, width)
+    ty0, tx0 = max(y0 - overlap, 0), max(x0 - overlap, 0)
+    ty1, tx1 = min(y1 + overlap, height), min(x1 + overlap, width)
+
+    logger.info(
+        f"Segmenting tile {tile_idx}/{len(tile_origins)} "
+        f"(y {ty0}-{ty1}, x {tx0}-{tx1})..."
+    )
+    tile = np.asarray(image_arr[..., ty0:ty1, tx0:tx1])
+    tile_masks, _, _ = model.eval(tile, **eval_kwargs)
+
+    for label, bbox in enumerate(find_objects(tile_masks), start=1):
+        if bbox is None:
+            continue
+        cy = ty0 + (bbox[0].start + bbox[0].stop) // 2
+        cx = tx0 + (bbox[1].start + bbox[1].stop) // 2
+        if not (y0 <= cy < y1 and x0 <= cx < x1):
+            continue
+        target = masks[
+            ty0 + bbox[0].start : ty0 + bbox[0].stop,
+            tx0 + bbox[1].start : tx0 + bbox[1].stop,
+        ]
+        # Pixels already claimed by a cell from a neighbouring tile are kept.
+        target[(tile_masks[bbox] == label) & (target == 0)] = next_label
+        next_label += 1
+
+# Counting via np.unique would sort the full-size mask array.
+n_objects = next_label - 1
 logger.info(f"Segmented {n_objects} objects.")
 
 ## Store result
@@ -3768,9 +3881,7 @@ if out_key in sdata.labels:
     )
 
 logger.info(f"Storing result in .labels['{out_key}']...")
-sdata.labels[out_key] = Labels2DModel.parse(
-    masks.astype(np.uint32), transformations=transformations
-)
+sdata.labels[out_key] = Labels2DModel.parse(masks, transformations=transformations)
 
 ## Write output
 logger.info("Saving output data...")
@@ -4162,9 +4273,9 @@ meta["defaults"] = [
     "tag" : "build_main"
   },
   "label" : [
-    "midcpu",
-    "highmem",
-    "highdisk",
+    "highcpu",
+    "veryhighmem",
+    "veryhighdisk",
     "gpu"
   ],
   "tag" : "$id"
