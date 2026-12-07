@@ -330,6 +330,8 @@ argument_groups:
         description: |
           Key of the obsm field where the latent / gene program representation of active gene programs will be stored after NicheCompass model training.
 
+  - __merge__: /src/base/device_type_argument.yaml
+
 dependencies:
   - name: neighbors/spatial_neighborhood_graph
   - name: nichecompass/nichecompass
