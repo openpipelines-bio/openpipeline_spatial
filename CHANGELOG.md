@@ -16,7 +16,7 @@
 
 * `segmentation/cellpose_sam`: Component to segment cells or nuclei from a spatial image using Cellpose-SAM, Cellpose's SAM-based generalist segmentation model (PR #80, PR #102).
 
-* `segmentation/cellpose3`: Component to segment cells or nuclei from an image in a SpatialData Zarr store (e.g. Xenium `morphology_focus`) using Cellpose3, writing the resulting instance segmentation mask back as a labels element (PR 
+* `segmentation/cellpose3`: Component to segment cells or nuclei from an image in a SpatialData Zarr store (e.g. Xenium `morphology_focus`) using Cellpose3, writing the resulting instance segmentation mask back as a labels element (PR
 
 * `xeniumranger/xeniumranger_relabel`: Component to re-assign the gene identity of already-decoded Xenium transcripts using a corrected or updated gene panel via Xenium Ranger 4.0 (PR #73).
 
@@ -55,6 +55,10 @@
 * `convert/from_spatialdata_to_h5mu`, `convert/from_h5mu_to_spatialdata`, `dataflow/move_layer_spatialdata`, `dataflow/concatenate_spatialdata`, `convert/from_spaceranger_hd_to_spatialdata`, `convert/from_xenium_to_spatialdata`: Add `--input_table` and/or `--output_table` arguments to set the name of the SpatialData table that is used (default "table") (PR #106).
 
 * `dataflow/move_layer_spatialdata`: Reduce memory usage by copying the input store and rewriting only the table, instead of loading and writing the full SpatialData object (PR #103).
+
+* `dataflow/concatenate_spatialdata`: Add `--add_sample_tables` argument to control whether the main table of each input is added to the output (default `true`) (PR #117).
+
+* `dataflow/concatenate_spatialdata`: Add `--sample_names` argument to set the name of each input sample. If not set, the names come from the input file names (PR #117).
 
 * `neighbors/spatial_neighborhood_graph`: Add `--percentile` argument to prune edges longer than the given distance percentile (PR #93).
 
