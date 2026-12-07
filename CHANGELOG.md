@@ -6,11 +6,11 @@
 
 * `workflows/ingestion/spaceranger_hd_mapping`: Change the default of `--create_bam` from `false` to `true` to match other workflows and the Space Ranger recommendations. Set `--create_bam false` to keep the previous behaviour (PR #104).
 
-* Updated AnnData to 0.13.4, MuData to 0.4.1, SpatialData to 0.9.0, SpatialData-IO to 0.7.2, Scanpy to 1.12.5, anndataR to 1.2.3 and Pandas to 3 (PR #107, #110):
+* Updated AnnData to 0.13.4, MuData to 0.4.1, SpatialData to 0.9.0, SpatialData-IO to 0.7.2, Scanpy to 1.12.5, anndataR to >= 1.4.0 and Pandas to 3 (PR #107, #110, #120):
   - Modality `.obs`/`.var` columns are no longer synced to the global `.obs`/`.var` of the MuData object.
   - String columns that are not categorical are now written to H5MU as `nullable-string-array`. Readers based on older `anndata` (< 0.11) or `anndataR` (< 1.2.3) can not read these files.
   - `nichecompass/nichecompass`, `nichecompass/gene_program_mask`: switched the base image to `python:3.12-slim` and pinned `nichecompass` to `0.3.3`, patched for Pandas 3.
-  - `convert/from_h5mu_to_spatialexperiment`, `convert/from_h5mu_to_seurat_with_fov`: pinned `anndataR` to `1.2.3` through a shared `src/base/requirements/anndataR.yaml`, to support reading `nullable-string-array` columns.
+  - `convert/from_h5mu_to_spatialexperiment`, `convert/from_h5mu_to_seurat_with_fov`: install `anndataR` (`>= 1.4.0`) from Bioconductor.
 
 * Bumped OpenPipeline from `v4.1.0` to `v5.0.0`. See the [OpenPipeline changelog](https://github.com/openpipelines-bio/openpipeline/blob/v5.0.0/CHANGELOG.md) for all changes; the ones that affect this package are (PR #118):
   - `workflows/multiomics/spatial_process_samples`: `--rna_scaling_zero_center` is now a regular `boolean` (default `true`) instead of a `boolean_false` flag. Pass `--rna_scaling_zero_center false` to omit centering.
@@ -22,7 +22,7 @@
 
 * `segmentation/cellpose_sam`: Component to segment cells or nuclei from a spatial image using Cellpose-SAM, Cellpose's SAM-based generalist segmentation model (PR #80, PR #102).
 
-* `segmentation/cellpose3`: Component to segment cells or nuclei from an image in a SpatialData Zarr store (e.g. Xenium `morphology_focus`) using Cellpose3, writing the resulting instance segmentation mask back as a labels element (PR 
+* `segmentation/cellpose3`: Component to segment cells or nuclei from an image in a SpatialData Zarr store (e.g. Xenium `morphology_focus`) using Cellpose3, writing the resulting instance segmentation mask back as a labels element (PR
 
 * `xeniumranger/xeniumranger_relabel`: Component to re-assign the gene identity of already-decoded Xenium transcripts using a corrected or updated gene panel via Xenium Ranger 4.0 (PR #73).
 
@@ -65,6 +65,8 @@
 * `dataflow/move_layer_spatialdata`: Reduce memory usage by copying the input store and rewriting only the table, instead of loading and writing the full SpatialData object (PR #103).
 
 * `neighbors/spatial_neighborhood_graph`: Add `--percentile` argument to prune edges longer than the given distance percentile (PR #93).
+
+* `convert/from_h5mu_to_spatialexperiment`, `convert/from_h5mu_to_seurat_with_fov`: Read a modality from a MuData file directly with the `group` argument of `anndataR::read_h5ad` (requires `anndataR` `>= 1.4.0`), instead of first copying it to a temporary `.h5ad` file with `hdf5r` (PR #120).
 
 * `convert/from_h5mu_to_spatialexperiment`, `convert/from_h5mu_to_seurat_with_fov`: Install `anndataR` from Bioconductor instead of pinning GitHub release `1.2.3`, as in OpenPipeline. The modality extracted from the input H5MU now gets the attributes of the modality group as root attributes, as `anndataR` 1.4.0 refuses to read a file with MuData root attributes as AnnData (PR #118).
 
