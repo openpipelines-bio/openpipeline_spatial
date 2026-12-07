@@ -12,7 +12,7 @@
   - `nichecompass/nichecompass`, `nichecompass/gene_program_mask`: switched the base image to `python:3.12-slim` and pinned `nichecompass` to `0.3.3`, patched for Pandas 3.
   - `convert/from_h5mu_to_spatialexperiment`, `convert/from_h5mu_to_seurat_with_fov`: pinned `anndataR` to `1.2.3` through a shared `src/base/requirements/anndataR.yaml`, to support reading `nullable-string-array` columns.
 
-* Bumped OpenPipeline from `v4.1.0` to `v5.0.0`. See the [OpenPipeline changelog](https://github.com/openpipelines-bio/openpipeline/blob/v5.0.0/CHANGELOG.md) for all changes; the ones that affect this package are (PR #117):
+* Bumped OpenPipeline from `v4.1.0` to `v5.0.0`. See the [OpenPipeline changelog](https://github.com/openpipelines-bio/openpipeline/blob/v5.0.0/CHANGELOG.md) for all changes; the ones that affect this package are (PR #118):
   - `workflows/multiomics/spatial_process_samples`: `--rna_scaling_zero_center` is now a regular `boolean` (default `true`) instead of a `boolean_false` flag. Pass `--rna_scaling_zero_center false` to omit centering.
   - `workflows/multiomics/spatial_process_samples`, `workflows/qc/spatial_qc`: log1p-transformed versions of the QC metrics (`log1p_<col>`) are now added to `.obs` and `.var`.
   - `workflows/spatial_domains/spatial_expression_leiden`, `workflows/spatial_domains/nichecompass_leiden`: `leidenalg` was bumped to `0.12.0`, so the cluster assignments differ from previous releases for the same `--leiden_resolution`.
@@ -52,7 +52,7 @@
 
 * `feature_annotation/visium_spatial_statistics`: Component to calculate tissue neighbourhood, local expression density, and position-based spatial statistics for Visium and Visium HD data (PR #79).
 
-* `workflows/multiomics/spatial_process_samples`, `workflows/spatial_domains/nichecompass_leiden`: Add `--device_type` and `--managed_memory` arguments to run the steps that have both a CPU and a GPU implementation (e.g. normalization, PCA, neighbors, Leiden clustering and UMAP) with rapids-singlecell from `openpipeline_rapids`. Add `src/workflows/utils/gpu.config` to give GPU-labelled processes access to the host's NVIDIA devices (PR #117).
+* `workflows/multiomics/spatial_process_samples`, `workflows/spatial_domains/nichecompass_leiden`: Add `--device_type` and `--managed_memory` arguments to run the steps that have both a CPU and a GPU implementation (e.g. normalization, PCA, neighbors, Leiden clustering and UMAP) with rapids-singlecell from `openpipeline_rapids`. Add `src/workflows/utils/gpu.config` to give GPU-labelled processes access to the host's NVIDIA devices (PR #118).
 
 ## MINOR CHANGES
 
@@ -66,7 +66,7 @@
 
 * `neighbors/spatial_neighborhood_graph`: Add `--percentile` argument to prune edges longer than the given distance percentile (PR #93).
 
-* `convert/from_h5mu_to_spatialexperiment`, `convert/from_h5mu_to_seurat_with_fov`: Install `anndataR` from Bioconductor instead of pinning GitHub release `1.2.3`, as in OpenPipeline. The modality extracted from the input H5MU now gets the attributes of the modality group as root attributes, as `anndataR` 1.4.0 refuses to read a file with MuData root attributes as AnnData (PR #117).
+* `convert/from_h5mu_to_spatialexperiment`, `convert/from_h5mu_to_seurat_with_fov`: Install `anndataR` from Bioconductor instead of pinning GitHub release `1.2.3`, as in OpenPipeline. The modality extracted from the input H5MU now gets the attributes of the modality group as root attributes, as `anndataR` 1.4.0 refuses to read a file with MuData root attributes as AnnData (PR #118).
 
 ## BUG FIXES
 
