@@ -1,7 +1,6 @@
 library(testthat)
 library(SpatialExperiment)
 library(SingleCellExperiment)
-library(hdf5r)
 library(Matrix)
 library(reticulate)
 

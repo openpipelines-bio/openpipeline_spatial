@@ -52,7 +52,7 @@ engines:
           - libgeos-dev
       - type: r
         __merge__: [ /src/base/requirements/anndataR.yaml, . ]
-        cran: [ hdf5r, SpatialExperiment ]
+        cran: [ SpatialExperiment ]
     test_setup:
       - type: docker
         env: 
