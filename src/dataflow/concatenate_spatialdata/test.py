@@ -284,7 +284,7 @@ def test_sample_names_wrong_length(run_component, tmp_path):
     """The number of --sample_names values must match --inputs."""
     zarr_path = meta["resources_dir"] + "/xenium_tiny.zarr"
 
-    with pytest.raises(subprocess.CalledProcessError) as exc_info:
+    with pytest.raises(subprocess.CalledProcessError) as err:
         run_component(
             [
                 "--inputs",
@@ -297,14 +297,14 @@ def test_sample_names_wrong_length(run_component, tmp_path):
                 str(tmp_path / "output.zarr"),
             ]
         )
-    assert b"values for --sample_names" in exc_info.value.output
+    assert "values for --sample_names" in err.value.stdout.decode("utf-8")
 
 
 def test_sample_names_not_unique(run_component, tmp_path):
     """--sample_names values must be unique."""
     zarr_path = meta["resources_dir"] + "/xenium_tiny.zarr"
 
-    with pytest.raises(subprocess.CalledProcessError) as exc_info:
+    with pytest.raises(subprocess.CalledProcessError) as err:
         run_component(
             [
                 "--inputs",
@@ -317,7 +317,86 @@ def test_sample_names_not_unique(run_component, tmp_path):
                 str(tmp_path / "output.zarr"),
             ]
         )
-    assert b"must be unique" in exc_info.value.output
+    assert "must be unique" in err.value.stdout.decode("utf-8")
+
+
+def write_with_extra_table(zarr_path, path):
+    """Write a copy of the input with an extra, non-main table."""
+    sdata = sd.read_zarr(zarr_path)
+    sdata["extra"] = sdata["table"].copy()
+    sdata.write(path)
+    return path
+
+
+def test_no_sample_tables_keeps_other_tables(run_component, tmp_path):
+    """--add_sample_tables false removes only the main tables."""
+    zarr_path = meta["resources_dir"] + "/xenium_tiny.zarr"
+    extra_path = write_with_extra_table(zarr_path, tmp_path / "extra.zarr")
+    output = tmp_path / "output.zarr"
+
+    run_component(
+        [
+            "--inputs",
+            str(extra_path),
+            "--inputs",
+            str(extra_path),
+            "--sample_names",
+            "sample_a,sample_b",
+            "--output",
+            str(output),
+            "--add_sample_tables",
+            "false",
+        ]
+    )
+
+    result = sd.read_zarr(output)
+    assert set(result.tables.keys()) == {"table", "extra-sample_a", "extra-sample_b"}
+
+
+def test_single_input_no_sample_tables_same_name(run_component, tmp_path):
+    """For a single input, other tables are kept and the main table is replaced."""
+    zarr_path = meta["resources_dir"] + "/xenium_tiny.zarr"
+    extra_path = write_with_extra_table(zarr_path, tmp_path / "extra.zarr")
+    output = tmp_path / "output.zarr"
+
+    run_component(
+        [
+            "--inputs",
+            str(extra_path),
+            "--output",
+            str(output),
+            "--add_sample_tables",
+            "false",
+            "--anndata_label",
+            "batch",
+        ]
+    )
+
+    result = sd.read_zarr(output)
+    assert set(result.tables.keys()) == {"table", "extra"}
+    assert "batch" in result["table"].obs.columns
+
+
+def test_single_input_sample_names(run_component, tmp_path):
+    """--sample_names sets the batch label for a single input."""
+    zarr_path = meta["resources_dir"] + "/xenium_tiny.zarr"
+    output = tmp_path / "output.zarr"
+
+    run_component(
+        [
+            "--inputs",
+            zarr_path,
+            "--sample_names",
+            "sample_a",
+            "--output",
+            str(output),
+            "--anndata_label",
+            "batch",
+        ]
+    )
+
+    result = sd.read_zarr(output)
+    assert list(result["table"].obs["batch"].unique()) == ["sample_a"]
 
 
 if __name__ == "__main__":
