@@ -1,3 +1,4 @@
+import subprocess
 import sys
 
 import pytest
@@ -248,6 +249,75 @@ def test_single_input_no_sample_tables(run_component, tmp_path):
     assert list(result.tables.keys()) == ["combined"], (
         f"Expected only the main table, got {list(result.tables.keys())}"
     )
+
+
+def test_sample_names(run_component, tmp_path):
+    """--sample_names sets the suffixes and batch labels."""
+    zarr_path = meta["resources_dir"] + "/xenium_tiny.zarr"
+    output = tmp_path / "output.zarr"
+
+    run_component(
+        [
+            "--inputs",
+            zarr_path,
+            "--inputs",
+            zarr_path,
+            "--sample_names",
+            "sample_a,sample_b",
+            "--output",
+            str(output),
+            "--anndata_label",
+            "batch",
+        ]
+    )
+
+    result = sd.read_zarr(output)
+    source = sd.read_zarr(zarr_path)
+    for key in source.shapes.keys():
+        assert f"{key}-sample_a" in result.shapes
+        assert f"{key}-sample_b" in result.shapes
+    assert {"table-sample_a", "table-sample_b"}.issubset(result.tables.keys())
+    assert set(result["table"].obs["batch"].unique()) == {"sample_a", "sample_b"}
+
+
+def test_sample_names_wrong_length(run_component, tmp_path):
+    """The number of --sample_names values must match --inputs."""
+    zarr_path = meta["resources_dir"] + "/xenium_tiny.zarr"
+
+    with pytest.raises(subprocess.CalledProcessError) as exc_info:
+        run_component(
+            [
+                "--inputs",
+                zarr_path,
+                "--inputs",
+                zarr_path,
+                "--sample_names",
+                "sample_a",
+                "--output",
+                str(tmp_path / "output.zarr"),
+            ]
+        )
+    assert b"values for --sample_names" in exc_info.value.output
+
+
+def test_sample_names_not_unique(run_component, tmp_path):
+    """--sample_names values must be unique."""
+    zarr_path = meta["resources_dir"] + "/xenium_tiny.zarr"
+
+    with pytest.raises(subprocess.CalledProcessError) as exc_info:
+        run_component(
+            [
+                "--inputs",
+                zarr_path,
+                "--inputs",
+                zarr_path,
+                "--sample_names",
+                "sample_a,sample_a",
+                "--output",
+                str(tmp_path / "output.zarr"),
+            ]
+        )
+    assert b"must be unique" in exc_info.value.output
 
 
 if __name__ == "__main__":
