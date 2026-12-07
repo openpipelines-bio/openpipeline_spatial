@@ -41,6 +41,13 @@ argument_groups:
         default: table
         description: |
           Name of the concatenated main table in the output SpatialData object.
+      - name: --add_sample_tables
+        type: boolean
+        default: true
+        description: |
+          Whether to add the main table of each input to the output SpatialData
+          object, in addition to the concatenated main table. Sample tables
+          are named "<input_table>-<sample>". Other tables are always kept.
 
   - name: SpatialData options
     description: |

@@ -10,6 +10,7 @@ par = {
     "input_table": None,
     "output": "output.zarr",
     "output_table": "table",
+    "add_sample_tables": True,
     "attrs_merge": None,
     "anndata_join": "inner",
     "anndata_merge": None,
@@ -104,6 +105,13 @@ def main(par):
         if original_attrs is not None:
             sdata[par["output_table"]].uns["spatialdata_attrs"] = original_attrs
 
+        if (
+            not par["add_sample_tables"]
+            and par["input_table"][0] != par["output_table"]
+        ):
+            logger.info("Removing sample table '%s'", par["input_table"][0])
+            del sdata[par["input_table"][0]]
+
         logger.info("Writing SpatialData to '%s'", par["output"])
         sdata.write(par["output"])
         logger.info("Done.")
@@ -112,10 +120,15 @@ def main(par):
     logger.info("Reading %d SpatialData objects…", len(par["inputs"]))
     names = get_unique_names_from_inputs(par["inputs"])
     sdatas = {}
+    main_tables = {}
     for name, input_path, input_table in zip(names, par["inputs"], par["input_table"]):
         logger.info("  %s  ←  %s (table '%s')", name, input_path, input_table)
         sdatas[name] = sd.read_zarr(input_path)
         check_table(sdatas[name], input_table, input_path)
+        main_tables[name] = sdatas[name][input_table]
+        if not par["add_sample_tables"]:
+            logger.info("  Removing sample table '%s' from %s", input_table, name)
+            del sdatas[name][input_table]
 
     logger.info("Concatenating SpatialData objects…")
     concatenated = sd.concatenate(
@@ -130,8 +143,7 @@ def main(par):
     all_new_regions = []
     updated_tables = {}
 
-    for (name, sdata_item), input_table in zip(sdatas.items(), par["input_table"]):
-        table = sdata_item[input_table]
+    for name, table in main_tables.items():
         attrs = table.uns.get("spatialdata_attrs")
 
         if attrs is None:

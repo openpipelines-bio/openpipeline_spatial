@@ -193,5 +193,62 @@ def test_table_names(run_component, tmp_path):
     assert result["combined"].n_obs == sdata["cells"].n_obs * 2
 
 
+def test_sample_tables(run_component, tmp_path):
+    """Sample tables are added by default and removed with --add_sample_tables false."""
+    zarr_path = meta["resources_dir"] + "/xenium_tiny.zarr"
+    sample_tables = {"table-xenium_tiny", "table-xenium_tiny_2"}
+
+    output = tmp_path / "output.zarr"
+    run_component(
+        ["--inputs", zarr_path, "--inputs", zarr_path, "--output", str(output)]
+    )
+    result = sd.read_zarr(output)
+    assert sample_tables.issubset(result.tables.keys()), (
+        f"Expected sample tables {sample_tables}, got {list(result.tables.keys())}"
+    )
+
+    output = tmp_path / "output_no_samples.zarr"
+    run_component(
+        [
+            "--inputs",
+            zarr_path,
+            "--inputs",
+            zarr_path,
+            "--output",
+            str(output),
+            "--add_sample_tables",
+            "false",
+        ]
+    )
+    result = sd.read_zarr(output)
+    assert list(result.tables.keys()) == ["table"], (
+        f"Expected only the main table, got {list(result.tables.keys())}"
+    )
+
+
+def test_single_input_no_sample_tables(run_component, tmp_path):
+    """--add_sample_tables false removes the input table for a single input."""
+    zarr_path = meta["resources_dir"] + "/xenium_tiny.zarr"
+    output = tmp_path / "output.zarr"
+
+    run_component(
+        [
+            "--inputs",
+            zarr_path,
+            "--output",
+            str(output),
+            "--output_table",
+            "combined",
+            "--add_sample_tables",
+            "false",
+        ]
+    )
+
+    result = sd.read_zarr(output)
+    assert list(result.tables.keys()) == ["combined"], (
+        f"Expected only the main table, got {list(result.tables.keys())}"
+    )
+
+
 if __name__ == "__main__":
     sys.exit(pytest.main([__file__]))
