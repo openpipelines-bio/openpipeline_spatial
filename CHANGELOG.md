@@ -46,6 +46,8 @@
 
 * `feature_annotation/visium_spatial_statistics`: Component to calculate tissue neighbourhood, local expression density, and position-based spatial statistics for Visium and Visium HD data (PR #79).
 
+* `workflows/ingestion/spaceranger_hd_mapping`: Add `--output_h5mu`, the cell table (or the first bin size's table) converted to h5mu, and `--output_compression` (PR #119).
+
 ## MINOR CHANGES
 
 * `neighbors/spatial_neighborhood_graph`: Add `--input_obs_library_key` argument to compute the spatial neighborhood graph per library for multi-sample input (PR #72).
@@ -74,6 +76,8 @@
 
 * `convert/from_spaceranger_hd_to_spatialdata`: With `--mode bins`, no longer write the unannotated `cell_segmentations` table and shapes that `spatialdata-io` loads when cell segmentation files are present.
   Correct the `--output_type` description of the component and `workflows/ingestion/spaceranger_hd_mapping`, which applies only to `--mode bins` (PR #xxx).
+
+* `convert/from_spaceranger_hd_to_spatialdata`: Store the centroid of each segmented cell and nucleus in the table's `.obsm["spatial"]`, as for bins (PR #119).
 
 # openpipeline_spatial 0.7.0
 

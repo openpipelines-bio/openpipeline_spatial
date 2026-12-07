@@ -11,6 +11,10 @@ description: |
   (`binned_outputs/square_<N>um/`) at the bin sizes given by `--bin_size`. In
   `--mode bins` the cell segmentation is not included in the output. See
   `--output_table` for how the output tables are named.
+
+  Each table stores the positions of its cells or bins in `.obsm["spatial"]`,
+  in the full-resolution image's pixels. For segmented cells and nuclei, these
+  are the centroids of their polygons.
 keywords: [spaceranger, visium_hd, segmentation, spatialdata]
 links:
   documentation: https://www.10xgenomics.com/support/software/space-ranger/latest/analysis/outputs/segmented-outputs

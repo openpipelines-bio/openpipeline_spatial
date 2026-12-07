@@ -37,11 +37,14 @@ workflow test_wf {
       assert output[1] instanceof Map : "Output should be a Map."
       assert output[1].containsKey("output_spatialdata") : "Output should contain output_spatialdata."
       assert file(output[1].output_spatialdata).isDirectory() : "output_spatialdata should be a SpatialData Zarr store."
+      assert output[1].containsKey("output_h5mu") : "Output should contain output_h5mu."
+      assert file(output[1].output_h5mu).isFile() : "output_h5mu should be a file."
       "Output: $output"
     }
-    // Validate the SpatialData output content (cells, polygons, cell-type annotations).
+    // Validate the SpatialData output content (cells, polygons, cell-type
+    // annotations, positions) and the h5mu made from its cell table.
     | spaceranger_hd_mapping_test.run(
-      fromState: ["input": "output_spatialdata"]
+      fromState: ["input": "output_spatialdata", "input_h5mu": "output_h5mu"]
     )
     | toSortedList()
     | map { output_list ->

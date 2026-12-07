@@ -77,6 +77,19 @@ argument_groups:
         description: The Space Ranger output, converted to SpatialData (Zarr).
         required: true
         example: output.zarr
+      - name: "--output_h5mu"
+        type: file
+        direction: output
+        description: |
+          The SpatialData output's first table, converted to h5mu: the cell
+          table, or the table of the first `--bin_size`. Its `.obsm["spatial"]`
+          holds the position of each cell or bin.
+        required: true
+        example: output.h5mu
+      - name: "--output_compression"
+        type: string
+        description: Compression to use when writing the h5mu file.
+        choices: [ gzip, lzf ]
       - name: "--output_table"
         type: string
         multiple: true
@@ -305,6 +318,7 @@ argument_groups:
 dependencies:
   - name: mapping/spaceranger_count
   - name: convert/from_spaceranger_hd_to_spatialdata
+  - name: convert/from_spatialdata_to_h5mu
 
 resources:
   - type: nextflow_script

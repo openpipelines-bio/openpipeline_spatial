@@ -50,6 +50,27 @@ def add_cell_type_annotations(input_path, table):
     )
 
 
+def add_obsm_spatial(sdata, table_name):
+    """Store each segmented cell's or nucleus' centroid in `.obsm["spatial"]`.
+
+    `spatialdata_io.visium_hd()` keeps the positions of segmented cells and
+    nuclei only as the polygons the table annotates, while for bins it also
+    fills `.obsm["spatial"]`. The centroids are in the polygons' coordinate
+    system, the full-resolution image's pixels, as the bin positions are.
+    """
+    table = sdata[table_name]
+    attrs = table.uns["spatialdata_attrs"]
+    shapes = sdata[attrs["region"]]
+    centroids = shapes.geometry.centroid
+    positions = pd.DataFrame({"x": centroids.x, "y": centroids.y}, index=shapes.index)
+    table.obsm["spatial"] = positions.loc[table.obs[attrs["instance_key"]]].to_numpy()
+    logger.info(
+        "Stored the centroids of '%s' in .obsm['spatial'] of table '%s'",
+        attrs["region"],
+        table_name,
+    )
+
+
 def check_bin_sizes(input_path, bin_sizes):
     """Check that each requested bin size has a `binned_outputs/` folder.
 
@@ -184,6 +205,8 @@ def main(par):
     # Cell-type annotations are per-cell, so only for the segmented-cell table.
     if par["mode"] != "bins":
         add_cell_type_annotations(input_path, sdata[output_names[0]])
+        for name in output_names:
+            add_obsm_spatial(sdata, name)
 
     logger.info("SpatialData object:\n%s", sdata)
 

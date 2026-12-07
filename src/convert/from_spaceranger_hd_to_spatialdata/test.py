@@ -2,6 +2,7 @@ import re
 import subprocess
 import sys
 
+import numpy as np
 import pytest
 import spatialdata as sd
 
@@ -48,6 +49,47 @@ def test_segmented_cells(run_component, tmp_path):
     # merged into .obs.
     assert "fine_cell_type" in table.obs, (
         f"expected cell-type annotations in .obs, got {list(table.obs.columns)}"
+    )
+
+    # Each cell's position is the centroid of its polygon.
+    assert "spatial" in table.obsm, f"expected .obsm['spatial'], got {list(table.obsm)}"
+    positions = table.obsm["spatial"]
+    assert positions.shape == (table.n_obs, 2), (
+        f"expected one position per cell, got shape {positions.shape}"
+    )
+    attrs = table.uns["spatialdata_attrs"]
+    polygons = sdata.shapes[attrs["region"]].geometry
+    for i in [0, table.n_obs - 1]:
+        centroid = polygons.loc[table.obs[attrs["instance_key"]].iloc[i]].centroid
+        assert positions[i] == pytest.approx([centroid.x, centroid.y]), (
+            f"position of cell {i} is not its polygon's centroid"
+        )
+
+
+def test_segmented_cells_positions_match_bins(run_component, tmp_path):
+    cells = tmp_path / "cells.zarr"
+    bins = tmp_path / "bins.zarr"
+    run_component(["--input", input, "--output", str(cells)])
+    run_component(
+        ["--input", input, "--output", str(bins), "--mode", "bins", "--bin_size", "8"]
+    )
+    cell_positions = sd.read_zarr(cells).tables["table"].obsm["spatial"]
+    bin_positions = sd.read_zarr(bins).tables["table"].obsm["spatial"]
+
+    # The cell centroids are in the same pixels as the bin positions, so each
+    # cell lies within one bin's width of a bin.
+    cell_to_bins = np.linalg.norm(
+        cell_positions[:, None, :] - bin_positions[None, :, :], axis=-1
+    )
+    bin_to_bins = np.linalg.norm(
+        bin_positions[:, None, :] - bin_positions[None, :, :], axis=-1
+    )
+    np.fill_diagonal(bin_to_bins, np.inf)
+    bin_width = np.median(bin_to_bins.min(axis=1))
+    farthest = cell_to_bins.min(axis=1).max()
+    assert farthest <= bin_width, (
+        f"cells lie up to {farthest:.1f} px from the nearest bin, more than one "
+        f"bin width ({bin_width:.1f} px)"
     )
 
 
