@@ -64,7 +64,28 @@ workflow run_wf {
         "output_spatialdata": "output"
       ]
     )
-    | setState(["output_raw", "output_spatialdata"])
+    // convert the first table to h5mu
+    | from_spatialdata_to_h5mu.run(
+      fromState: { id, state ->
+        // The name the converter above gave the first table: see --output_table.
+        def first_table = "table"
+        if (state.output_table) {
+          first_table = state.output_table[0]
+        } else if (state.mode == "bins" && state.bin_size.size() > 1) {
+          first_table = String.format("square_%03dum", state.bin_size[0])
+        }
+        [
+          "input": state.output_spatialdata,
+          "input_table": first_table,
+          "output_compression": state.output_compression,
+          "output": state.output_h5mu,
+        ]
+      },
+      toState: [
+        "output_h5mu": "output"
+      ]
+    )
+    | setState(["output_raw", "output_spatialdata", "output_h5mu"])
 
   emit:
   output_ch

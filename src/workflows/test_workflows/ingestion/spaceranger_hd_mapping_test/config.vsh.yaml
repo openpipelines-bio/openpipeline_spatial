@@ -12,6 +12,11 @@ argument_groups:
         required: true
         description: Path to the SpatialData Zarr output.
         example: foo.zarr
+      - name: "--input_h5mu"
+        type: file
+        required: true
+        description: Path to the h5mu output.
+        example: foo.h5mu
 resources:
   - type: python_script
     path: script.py
