@@ -28,7 +28,9 @@
 
 * `workflows/spatial_domains/scvi_cellcharter`: Workflow to identify spatial domains with CellCharter, running scVI, the spatial neighborhood graph, CellCharter's neighborhood aggregation and CellCharter's clustering (PR #96).
 
-* `banksy/banksy`: Identify spatial domains or refine cell typing with BANKSY, which augments each cell's expression with that of its spatial neighbourhood, followed by PCA, neighbour graph construction and Leiden clustering (PR #83).
+* `banksy/banksy`: Compute a spatially-aware embedding with BANKSY, which augments each cell's expression with that of its spatial neighbourhood, followed by PCA. Depending on `--lambda_param`, the embedding is suited to spatial domain identification or to refining cell typing (PR #83).
+
+* `workflows/spatial_domains/banksy_leiden`: Workflow to identify spatial domains or refine cell typing with BANKSY, running the BANKSY embedding followed by neighbour search, Leiden clustering and UMAP (PR #83).
 
 * `xeniumranger/xeniumranger_rename`: Component to change the region name and cassette name throughout all Xenium Onboard Analysis (XOA) output files via Xenium Ranger 4.0 (PR #82).
 
