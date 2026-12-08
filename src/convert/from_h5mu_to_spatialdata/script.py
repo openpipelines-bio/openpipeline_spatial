@@ -2,6 +2,7 @@ import logging
 import sys
 
 import mudata as mu
+import pandas as pd
 import spatialdata as sd
 
 ## VIASH START
@@ -28,6 +29,17 @@ mdata = mu.read_h5mu(par["input"])
 
 logger.info("Extracting modality from MuData object...")
 mod = mdata.mod[par["modality"]]
+
+# SpatialData requires the instance key column and the index of the annotated
+# element to be both strings or both not strings. A categorical column does not
+# count as a string, so cast it back to the dtype of its categories.
+if "spatialdata_attrs" in mod.uns:
+    instance_key = mod.uns["spatialdata_attrs"]["instance_key"]
+    if isinstance(mod.obs[instance_key].dtype, pd.CategoricalDtype):
+        logger.info(f"Converting categorical instance key '{instance_key}'...")
+        mod.obs[instance_key] = mod.obs[instance_key].astype(
+            mod.obs[instance_key].cat.categories.dtype
+        )
 
 if par.get("input_spatialdata", None) is not None:
     logger.info(f"Reading existing SpatialData from {par['input_spatialdata']}...")
@@ -80,6 +92,9 @@ if par.get("input_spatialdata", None) is not None:
             f"Output table '{output_table}' already exists and will be overwritten"
         )
     sdata[output_table] = mod
+
+    # Setting a table does not validate it, check it here so the output can be read
+    sdata.validate_table_in_spatialdata(mod)
 else:
     logger.info("Creating new SpatialData...")
     sdata = sd.SpatialData(tables={par["output_table"]: mod})
