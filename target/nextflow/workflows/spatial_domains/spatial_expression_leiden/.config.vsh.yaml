@@ -251,17 +251,17 @@ dependencies:
   repository:
     type: "vsh"
     repo: "openpipeline"
-    tag: "v4.1.0"
+    tag: "v5.0.0"
 - name: "metadata/move_obsm_to_obs"
   repository:
     type: "vsh"
     repo: "openpipeline"
-    tag: "v4.1.0"
+    tag: "v5.0.0"
 repositories:
 - type: "vsh"
   name: "openpipeline"
   repo: "openpipeline"
-  tag: "v4.1.0"
+  tag: "v5.0.0"
 links:
   repository: "https://github.com/openpipelines-bio/openpipeline_spatial"
   docker_registry: "ghcr.io"
@@ -336,13 +336,13 @@ build_info:
   output: "target/nextflow/workflows/spatial_domains/spatial_expression_leiden"
   executable: "target/nextflow/workflows/spatial_domains/spatial_expression_leiden/main.nf"
   viash_version: "0.9.7"
-  git_commit: "00bceabb599c7dac194bda752f566fe996c8bc45"
+  git_commit: "0cb64be1fd2c4d10baf84573d78db19ba5fc4e1b"
   git_remote: "https://github.com/openpipelines-bio/openpipeline_spatial"
   dependencies:
   - "target/nextflow/neighbors/spatial_neighborhood_graph"
   - "target/nextflow/neighbors/join_graphs"
-  - "target/dependencies/vsh/vsh/openpipeline/v4.1.0/nextflow/cluster/leiden"
-  - "target/dependencies/vsh/vsh/openpipeline/v4.1.0/nextflow/metadata/move_obsm_to_obs"
+  - "target/dependencies/vsh/vsh/openpipeline/v5.0.0/nextflow/cluster/leiden"
+  - "target/dependencies/vsh/vsh/openpipeline/v5.0.0/nextflow/metadata/move_obsm_to_obs"
 package_config:
   name: "openpipeline_spatial"
   version: "build_main"
@@ -355,7 +355,7 @@ package_config:
   - type: "vsh"
     name: "openpipeline"
     repo: "openpipeline"
-    tag: "v4.1.0"
+    tag: "v5.0.0"
   viash_version: "0.9.7"
   source: "src"
   target: "target"

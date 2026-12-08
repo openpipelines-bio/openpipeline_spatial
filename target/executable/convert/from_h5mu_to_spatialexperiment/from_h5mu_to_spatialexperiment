@@ -454,15 +454,15 @@ RUN apt-get update && \
 
 RUN Rscript -e 'options(warn = 2); if (!requireNamespace("remotes", quietly = TRUE)) install.packages("remotes")' && \
   Rscript -e 'options(warn = 2); if (!requireNamespace("BiocManager", quietly = TRUE)) install.packages("BiocManager")' && \
+  Rscript -e 'options(warn = 2); if (!requireNamespace("anndataR", quietly = TRUE)) BiocManager::install("anndataR")' && \
   Rscript -e 'options(warn = 2); if (!requireNamespace("rhdf5", quietly = TRUE)) BiocManager::install("rhdf5")' && \
-  Rscript -e 'options(warn = 2); remotes::install_cran(c("hdf5r", "SpatialExperiment"), repos = "https://cran.rstudio.com")' && \
-  Rscript -e 'options(warn = 2); remotes::install_github(c("scverse/anndataR@v1.2.3"), repos = "https://cran.rstudio.com")'
+  Rscript -e 'options(warn = 2); remotes::install_cran(c("hdf5r", "SpatialExperiment"), repos = "https://cran.rstudio.com")'
 
 LABEL org.opencontainers.image.authors="Dorien Roosen"
 LABEL org.opencontainers.image.description="Companion container for running component convert from_h5mu_to_spatialexperiment"
-LABEL org.opencontainers.image.created="2026-11-30T11:11:54Z"
+LABEL org.opencontainers.image.created="2026-12-08T16:13:11Z"
 LABEL org.opencontainers.image.source="https://github.com/openpipelines-bio/openpipeline_spatial"
-LABEL org.opencontainers.image.revision="00bceabb599c7dac194bda752f566fe996c8bc45"
+LABEL org.opencontainers.image.revision="0cb64be1fd2c4d10baf84573d78db19ba5fc4e1b"
 LABEL org.opencontainers.image.version="build_main"
 
 VIASHDOCKER
@@ -1149,10 +1149,13 @@ h5mu_to_h5ad <- function(h5mu_path, modality_name) {
       paste0("/", child)
     )
   }
-  # Also copy the root attributes
-  root_attrs <- hdf5r::h5attr_names(x = h5src)
+  # Also copy the root attributes, taken from the modality group: the
+  # attributes of the h5mu root describe a MuData object (encoding-type
+  # "MuData"), which anndataR refuses to read as an AnnData object.
+  h5mod <- h5src[[mod_location]]
+  root_attrs <- hdf5r::h5attr_names(x = h5mod)
   for (attr in root_attrs) {
-    h5a <- h5src\$attr_open(attr_name = attr)
+    h5a <- h5mod\$attr_open(attr_name = attr)
     robj <- h5a\$read()
     h5dest\$create_attr_by_name(
       attr_name = attr,

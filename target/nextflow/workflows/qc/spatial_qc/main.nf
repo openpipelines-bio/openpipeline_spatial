@@ -3380,7 +3380,7 @@ meta = [
       "repository" : {
         "type" : "vsh",
         "repo" : "openpipeline",
-        "tag" : "v4.1.0"
+        "tag" : "v5.0.0"
       }
     }
   ],
@@ -3389,7 +3389,7 @@ meta = [
       "type" : "vsh",
       "name" : "openpipeline",
       "repo" : "openpipeline",
-      "tag" : "v4.1.0"
+      "tag" : "v5.0.0"
     }
   ],
   "links" : {
@@ -3480,7 +3480,7 @@ meta = [
     "engine" : "native",
     "output" : "/home/runner/work/openpipeline_spatial/openpipeline_spatial/target/nextflow/workflows/qc/spatial_qc",
     "viash_version" : "0.9.7",
-    "git_commit" : "00bceabb599c7dac194bda752f566fe996c8bc45",
+    "git_commit" : "0cb64be1fd2c4d10baf84573d78db19ba5fc4e1b",
     "git_remote" : "https://github.com/openpipelines-bio/openpipeline_spatial"
   },
   "package_config" : {
@@ -3500,7 +3500,7 @@ meta = [
         "type" : "vsh",
         "name" : "openpipeline",
         "repo" : "openpipeline",
-        "tag" : "v4.1.0"
+        "tag" : "v5.0.0"
       }
     ],
     "viash_version" : "0.9.7",
@@ -3520,7 +3520,7 @@ meta = [
 
 // resolve dependencies dependencies (if any)
 meta["root_dir"] = getRootDir()
-include { qc as spatial_qc_workflow_viashalias } from "${meta.root_dir}/dependencies/vsh/vsh/openpipeline/v4.1.0/nextflow/workflows/qc/qc/main.nf"
+include { qc as spatial_qc_workflow_viashalias } from "${meta.root_dir}/dependencies/vsh/vsh/openpipeline/v5.0.0/nextflow/workflows/qc/qc/main.nf"
 spatial_qc_workflow = spatial_qc_workflow_viashalias.run(key: "spatial_qc_workflow")
 
 // inner workflow

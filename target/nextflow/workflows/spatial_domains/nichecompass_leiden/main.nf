@@ -3709,6 +3709,34 @@ meta = [
           "multiple_sep" : ";"
         }
       ]
+    },
+    {
+      "name" : "Compute",
+      "description" : "Options controlling which implementation of each step runs.",
+      "arguments" : [
+        {
+          "type" : "string",
+          "name" : "--device_type",
+          "description" : "Which implementation to use for the steps that have both a CPU and a GPU\nvariant (normalization, log1p, scaling, highly variable features, PCA,\nneighbors, BBKNN, Harmony, Leiden clustering and UMAP):\n\n  * `cpu` (default): the scanpy implementation.\n  * `gpu`: the rapids-singlecell implementation from the\n    `openpipeline_rapids` package.\n\nSelecting `gpu` requires a CUDA-capable NVIDIA GPU on every executor that\nruns a GPU-labelled process; there is no automatic fallback to CPU. The\nGPU processes also need the container runtime to be given access to the\ndevices, which is done by adding `-c src/workflows/utils/gpu.config` to\nthe Nextflow command.\n",
+          "default" : [
+            "cpu"
+          ],
+          "required" : false,
+          "choices" : [
+            "cpu",
+            "gpu"
+          ],
+          "direction" : "input",
+          "multiple" : false,
+          "multiple_sep" : ";"
+        },
+        {
+          "type" : "boolean_true",
+          "name" : "--managed_memory",
+          "description" : "Only used with `--device_type gpu`. Allocate GPU memory with RMM managed\nmemory from the start. Managed memory lets data that does not fit in VRAM\nspill to host RAM, at the cost of speed. By default, each GPU step runs\nwith regular GPU memory and only switches to managed memory, retrying\nonce, if the GPU runs out of memory.",
+          "direction" : "input"
+        }
+      ]
     }
   ],
   "resources" : [
@@ -3776,7 +3804,7 @@ meta = [
       "repository" : {
         "type" : "vsh",
         "repo" : "openpipeline",
-        "tag" : "v4.1.0"
+        "tag" : "v5.0.0"
       }
     }
   ],
@@ -3785,7 +3813,7 @@ meta = [
       "type" : "vsh",
       "name" : "openpipeline",
       "repo" : "openpipeline",
-      "tag" : "v4.1.0"
+      "tag" : "v5.0.0"
     }
   ],
   "links" : {
@@ -3876,7 +3904,7 @@ meta = [
     "engine" : "native",
     "output" : "/home/runner/work/openpipeline_spatial/openpipeline_spatial/target/nextflow/workflows/spatial_domains/nichecompass_leiden",
     "viash_version" : "0.9.7",
-    "git_commit" : "00bceabb599c7dac194bda752f566fe996c8bc45",
+    "git_commit" : "0cb64be1fd2c4d10baf84573d78db19ba5fc4e1b",
     "git_remote" : "https://github.com/openpipelines-bio/openpipeline_spatial"
   },
   "package_config" : {
@@ -3896,7 +3924,7 @@ meta = [
         "type" : "vsh",
         "name" : "openpipeline",
         "repo" : "openpipeline",
-        "tag" : "v4.1.0"
+        "tag" : "v5.0.0"
       }
     ],
     "viash_version" : "0.9.7",
@@ -3918,7 +3946,7 @@ meta = [
 meta["root_dir"] = getRootDir()
 include { spatial_neighborhood_graph } from "${meta.resources_dir}/../../../../nextflow/neighbors/spatial_neighborhood_graph/main.nf"
 include { nichecompass } from "${meta.resources_dir}/../../../../nextflow/nichecompass/nichecompass/main.nf"
-include { neighbors_leiden_umap } from "${meta.root_dir}/dependencies/vsh/vsh/openpipeline/v4.1.0/nextflow/workflows/multiomics/neighbors_leiden_umap/main.nf"
+include { neighbors_leiden_umap } from "${meta.root_dir}/dependencies/vsh/vsh/openpipeline/v5.0.0/nextflow/workflows/multiomics/neighbors_leiden_umap/main.nf"
 
 // inner workflow
 // user-provided Nextflow code
@@ -4007,6 +4035,8 @@ workflow run_wf {
         "leiden_resolution": state.leiden_resolution,
         "obs_cluster": state.obs_cluster,
         "obsm_umap": state.obsm_umap,
+        "device_type": state.device_type,
+        "managed_memory": state.managed_memory,
       ]},
       toState: ["output": "output"]
     )

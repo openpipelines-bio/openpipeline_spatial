@@ -3164,7 +3164,7 @@ meta = [
       "type" : "vsh",
       "name" : "openpipeline",
       "repo" : "openpipeline",
-      "tag" : "v4.1.0"
+      "tag" : "v5.0.0"
     }
   ],
   "links" : {
@@ -3274,10 +3274,8 @@ meta = [
             "SpatialExperiment"
           ],
           "bioc" : [
+            "anndataR",
             "rhdf5"
-          ],
-          "github" : [
-            "scverse/anndataR@v1.2.3"
           ],
           "bioc_force_install" : false,
           "warnings_as_errors" : true
@@ -3335,7 +3333,7 @@ meta = [
     "engine" : "docker",
     "output" : "/home/runner/work/openpipeline_spatial/openpipeline_spatial/target/nextflow/convert/from_h5mu_to_spatialexperiment",
     "viash_version" : "0.9.7",
-    "git_commit" : "00bceabb599c7dac194bda752f566fe996c8bc45",
+    "git_commit" : "0cb64be1fd2c4d10baf84573d78db19ba5fc4e1b",
     "git_remote" : "https://github.com/openpipelines-bio/openpipeline_spatial"
   },
   "package_config" : {
@@ -3355,7 +3353,7 @@ meta = [
         "type" : "vsh",
         "name" : "openpipeline",
         "repo" : "openpipeline",
-        "tag" : "v4.1.0"
+        "tag" : "v5.0.0"
       }
     ],
     "viash_version" : "0.9.7",
@@ -3449,10 +3447,13 @@ h5mu_to_h5ad <- function(h5mu_path, modality_name) {
       paste0("/", child)
     )
   }
-  # Also copy the root attributes
-  root_attrs <- hdf5r::h5attr_names(x = h5src)
+  # Also copy the root attributes, taken from the modality group: the
+  # attributes of the h5mu root describe a MuData object (encoding-type
+  # "MuData"), which anndataR refuses to read as an AnnData object.
+  h5mod <- h5src[[mod_location]]
+  root_attrs <- hdf5r::h5attr_names(x = h5mod)
   for (attr in root_attrs) {
-    h5a <- h5src\\$attr_open(attr_name = attr)
+    h5a <- h5mod\\$attr_open(attr_name = attr)
     robj <- h5a\\$read()
     h5dest\\$create_attr_by_name(
       attr_name = attr,

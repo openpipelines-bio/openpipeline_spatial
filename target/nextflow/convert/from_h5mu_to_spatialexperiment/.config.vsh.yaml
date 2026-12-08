@@ -86,7 +86,7 @@ repositories:
 - type: "vsh"
   name: "openpipeline"
   repo: "openpipeline"
-  tag: "v4.1.0"
+  tag: "v5.0.0"
 links:
   repository: "https://github.com/openpipelines-bio/openpipeline_spatial"
   docker_registry: "ghcr.io"
@@ -176,9 +176,8 @@ engines:
     - "hdf5r"
     - "SpatialExperiment"
     bioc:
+    - "anndataR"
     - "rhdf5"
-    github:
-    - "scverse/anndataR@v1.2.3"
     bioc_force_install: false
     warnings_as_errors: true
   test_setup:
@@ -222,7 +221,7 @@ build_info:
   output: "target/nextflow/convert/from_h5mu_to_spatialexperiment"
   executable: "target/nextflow/convert/from_h5mu_to_spatialexperiment/main.nf"
   viash_version: "0.9.7"
-  git_commit: "00bceabb599c7dac194bda752f566fe996c8bc45"
+  git_commit: "0cb64be1fd2c4d10baf84573d78db19ba5fc4e1b"
   git_remote: "https://github.com/openpipelines-bio/openpipeline_spatial"
 package_config:
   name: "openpipeline_spatial"
@@ -236,7 +235,7 @@ package_config:
   - type: "vsh"
     name: "openpipeline"
     repo: "openpipeline"
-    tag: "v4.1.0"
+    tag: "v5.0.0"
   viash_version: "0.9.7"
   source: "src"
   target: "target"

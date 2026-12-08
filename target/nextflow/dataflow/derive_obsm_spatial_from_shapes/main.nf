@@ -3169,7 +3169,7 @@ meta = [
       "type" : "vsh",
       "name" : "openpipeline",
       "repo" : "openpipeline",
-      "tag" : "v4.1.0"
+      "tag" : "v5.0.0"
     }
   ],
   "links" : {
@@ -3319,7 +3319,7 @@ meta = [
     "engine" : "docker|native",
     "output" : "/home/runner/work/openpipeline_spatial/openpipeline_spatial/target/nextflow/dataflow/derive_obsm_spatial_from_shapes",
     "viash_version" : "0.9.7",
-    "git_commit" : "00bceabb599c7dac194bda752f566fe996c8bc45",
+    "git_commit" : "0cb64be1fd2c4d10baf84573d78db19ba5fc4e1b",
     "git_remote" : "https://github.com/openpipelines-bio/openpipeline_spatial"
   },
   "package_config" : {
@@ -3339,7 +3339,7 @@ meta = [
         "type" : "vsh",
         "name" : "openpipeline",
         "repo" : "openpipeline",
-        "tag" : "v4.1.0"
+        "tag" : "v5.0.0"
       }
     ],
     "viash_version" : "0.9.7",

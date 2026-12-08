@@ -453,9 +453,9 @@ apt upgrade -y && apt install -y procps && rm -rf /var/lib/apt/lists/*
 
 LABEL org.opencontainers.image.authors="Hannes De Meyer"
 LABEL org.opencontainers.image.description="Companion container for running component xeniumranger xeniumranger_relabel"
-LABEL org.opencontainers.image.created="2026-11-30T11:11:53Z"
+LABEL org.opencontainers.image.created="2026-12-08T16:13:12Z"
 LABEL org.opencontainers.image.source="https://github.com/openpipelines-bio/openpipeline_spatial"
-LABEL org.opencontainers.image.revision="00bceabb599c7dac194bda752f566fe996c8bc45"
+LABEL org.opencontainers.image.revision="0cb64be1fd2c4d10baf84573d78db19ba5fc4e1b"
 LABEL org.opencontainers.image.version="build_main"
 
 VIASHDOCKER

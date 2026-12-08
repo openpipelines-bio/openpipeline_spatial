@@ -3340,7 +3340,7 @@ meta = [
       "repository" : {
         "type" : "vsh",
         "repo" : "openpipeline",
-        "tag" : "v4.1.0"
+        "tag" : "v5.0.0"
       }
     },
     {
@@ -3348,7 +3348,7 @@ meta = [
       "repository" : {
         "type" : "vsh",
         "repo" : "openpipeline",
-        "tag" : "v4.1.0"
+        "tag" : "v5.0.0"
       }
     }
   ],
@@ -3357,7 +3357,7 @@ meta = [
       "type" : "vsh",
       "name" : "openpipeline",
       "repo" : "openpipeline",
-      "tag" : "v4.1.0"
+      "tag" : "v5.0.0"
     }
   ],
   "links" : {
@@ -3448,7 +3448,7 @@ meta = [
     "engine" : "native",
     "output" : "/home/runner/work/openpipeline_spatial/openpipeline_spatial/target/nextflow/workflows/spatial_domains/spatial_expression_leiden",
     "viash_version" : "0.9.7",
-    "git_commit" : "00bceabb599c7dac194bda752f566fe996c8bc45",
+    "git_commit" : "0cb64be1fd2c4d10baf84573d78db19ba5fc4e1b",
     "git_remote" : "https://github.com/openpipelines-bio/openpipeline_spatial"
   },
   "package_config" : {
@@ -3468,7 +3468,7 @@ meta = [
         "type" : "vsh",
         "name" : "openpipeline",
         "repo" : "openpipeline",
-        "tag" : "v4.1.0"
+        "tag" : "v5.0.0"
       }
     ],
     "viash_version" : "0.9.7",
@@ -3490,8 +3490,8 @@ meta = [
 meta["root_dir"] = getRootDir()
 include { spatial_neighborhood_graph } from "${meta.resources_dir}/../../../../nextflow/neighbors/spatial_neighborhood_graph/main.nf"
 include { join_graphs } from "${meta.resources_dir}/../../../../nextflow/neighbors/join_graphs/main.nf"
-include { leiden } from "${meta.root_dir}/dependencies/vsh/vsh/openpipeline/v4.1.0/nextflow/cluster/leiden/main.nf"
-include { move_obsm_to_obs } from "${meta.root_dir}/dependencies/vsh/vsh/openpipeline/v4.1.0/nextflow/metadata/move_obsm_to_obs/main.nf"
+include { leiden } from "${meta.root_dir}/dependencies/vsh/vsh/openpipeline/v5.0.0/nextflow/cluster/leiden/main.nf"
+include { move_obsm_to_obs } from "${meta.root_dir}/dependencies/vsh/vsh/openpipeline/v5.0.0/nextflow/metadata/move_obsm_to_obs/main.nf"
 
 // inner workflow
 // user-provided Nextflow code
