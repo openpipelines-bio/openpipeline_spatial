@@ -30,6 +30,7 @@ meta = {"resources_dir": "src/utils"}
 sys.path.append(meta["resources_dir"])
 from setup_logger import setup_logger
 from subset_vars import subset_vars
+from compress_h5mu import write_h5ad_to_h5mu_with_compression
 
 logger = setup_logger()
 
@@ -112,5 +113,10 @@ adata.obsm[par["output_obsm_embedding"]] = bm_adata.obsm["X_pca"]
 adata.obs[par["output_obs_cluster"]] = bm_adata.obs["cluster"].to_numpy()
 
 logger.info(f"Writing output to '{par['output']}'...")
-mdata = mu.MuData({par["modality"]: adata})
-mdata.write_h5mu(par["output"], compression=par["output_compression"])
+write_h5ad_to_h5mu_with_compression(
+    par["output"],
+    par["input"],
+    par["modality"],
+    adata,
+    par["output_compression"],
+)
