@@ -35,7 +35,9 @@ mod = mdata.mod[par["modality"]]
 # count as a string, so cast it back to the dtype of its categories.
 if "spatialdata_attrs" in mod.uns:
     instance_key = mod.uns["spatialdata_attrs"]["instance_key"]
-    if isinstance(mod.obs[instance_key].dtype, pd.CategoricalDtype):
+    if instance_key in mod.obs and isinstance(
+        mod.obs[instance_key].dtype, pd.CategoricalDtype
+    ):
         logger.info(f"Converting categorical instance key '{instance_key}'...")
         mod.obs[instance_key] = mod.obs[instance_key].astype(
             mod.obs[instance_key].cat.categories.dtype
@@ -91,10 +93,9 @@ if par.get("input_spatialdata", None) is not None:
         logger.warning(
             f"Output table '{output_table}' already exists and will be overwritten"
         )
-    sdata[output_table] = mod
-
     # Setting a table does not validate it, check it here so the output can be read
     sdata.validate_table_in_spatialdata(mod)
+    sdata[output_table] = mod
 else:
     logger.info("Creating new SpatialData...")
     sdata = sd.SpatialData(tables={par["output_table"]: mod})
