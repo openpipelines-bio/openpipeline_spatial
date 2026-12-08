@@ -32,10 +32,13 @@ h5mu_to_h5ad <- function(h5mu_path, modality_name) {
       paste0("/", child)
     )
   }
-  # Also copy the root attributes
-  root_attrs <- hdf5r::h5attr_names(x = h5src)
+  # Also copy the root attributes, taken from the modality group: the
+  # attributes of the h5mu root describe a MuData object (encoding-type
+  # "MuData"), which anndataR refuses to read as an AnnData object.
+  h5mod <- h5src[[mod_location]]
+  root_attrs <- hdf5r::h5attr_names(x = h5mod)
   for (attr in root_attrs) {
-    h5a <- h5src$attr_open(attr_name = attr)
+    h5a <- h5mod$attr_open(attr_name = attr)
     robj <- h5a$read()
     h5dest$create_attr_by_name(
       attr_name = attr,

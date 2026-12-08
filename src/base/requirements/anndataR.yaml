@@ -1,2 +1,1 @@
-github: [ scverse/anndataR@v1.2.3 ]
-bioc: [ rhdf5 ]
+bioc: [ anndataR, rhdf5 ]

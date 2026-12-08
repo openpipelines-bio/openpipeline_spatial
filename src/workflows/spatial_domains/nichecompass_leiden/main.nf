@@ -83,6 +83,8 @@ workflow run_wf {
         "leiden_resolution": state.leiden_resolution,
         "obs_cluster": state.obs_cluster,
         "obsm_umap": state.obsm_umap,
+        "device_type": state.device_type,
+        "managed_memory": state.managed_memory,
       ]},
       toState: ["output": "output"]
     )
