@@ -213,5 +213,42 @@ def test_table_names(run_component, tmp_path):
     assert set(sdata.tables.keys()) == {"cells", "processed"}
 
 
+def test_categorical_instance_key(run_component, tmp_path):
+    """Test that a categorical instance key column gives output that can be read."""
+    input_original = meta["resources_dir"] + "/xenium_tiny.h5mu"
+    input_spatialdata = meta["resources_dir"] + "/xenium_tiny.zarr"
+    output = tmp_path / "output_categorical.zarr"
+
+    # Make the instance key column categorical, as after concatenate_h5mu
+    mdata = mu.read_h5mu(input_original)
+    mod = mdata.mod["rna"]
+    instance_key = mod.uns["spatialdata_attrs"]["instance_key"]
+    original_dtype = mod.obs[instance_key].dtype
+    mod.obs[instance_key] = mod.obs[instance_key].astype("category")
+
+    input_modified = tmp_path / "modified_categorical.h5mu"
+    mdata.write_h5mu(str(input_modified))
+
+    run_component(
+        [
+            "--input",
+            str(input_modified),
+            "--input_spatialdata",
+            input_spatialdata,
+            "--output",
+            str(output),
+        ]
+    )
+    assert os.path.exists(output), "output zarr was not created"
+
+    sdata = sd.read_zarr(output)
+    instance_dtype = sdata["table"].obs[instance_key].dtype
+
+    assert instance_dtype == original_dtype, (
+        f"The instance key column in the SpatialData table has dtype {instance_dtype}, "
+        f"expected {original_dtype}."
+    )
+
+
 if __name__ == "__main__":
     sys.exit(pytest.main([__file__]))
