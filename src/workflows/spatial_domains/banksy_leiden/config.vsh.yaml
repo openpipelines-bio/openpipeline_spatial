@@ -1,0 +1,172 @@
+name: "banksy_leiden"
+namespace: "workflows/spatial_domains"
+scope: "public"
+description: |
+  A pipeline to identify spatial domains or refine cell typing with BANKSY:
+  compute the BANKSY embedding, followed by neighbour search, Leiden clustering
+  and UMAP on that embedding.
+
+  Whether the clusters correspond to tissue domains or to refined cell types is
+  controlled by `--lambda_param`: ~0.8 (default) for domain segmentation, ~0.2 for
+  cell typing.
+
+  Assumes the expression in `.X` (or `--layer`) is library-size-normalised and
+  log1p-transformed.
+
+authors:
+  - __merge__: /src/authors/mirte_detemmerman.yaml
+    roles: [ author ]
+info:
+  test_dependencies:
+    - name: banksy_leiden_test
+      namespace: test_workflows/spatial_domains
+argument_groups:
+  - name: Inputs
+    arguments:
+      - name: "--id"
+        required: true
+        type: string
+        description: ID of the sample.
+        example: foo
+      - name: "--input"
+        alternatives: [-i]
+        description: Path to the sample.
+        required: true
+        example: input.h5mu
+        type: file
+      - name: "--modality"
+        description: Which modality to process.
+        type: string
+        default: "rna"
+        required: false
+      - name: "--layer"
+        type: string
+        required: false
+        description: |
+          Layer containing library-size-normalised, log1p-transformed
+          expression to use. If not provided, `.X` is used.
+      - name: "--input_obsm_spatial_coords"
+        type: string
+        default: "spatial"
+        description: Key in `.obsm` where spatial coordinates are stored.
+      - name: "--var_input"
+        type: string
+        required: false
+        description: |
+          Key in `.var` that indicates which features to include as input
+          (a boolean column, e.g. highly variable genes). If not provided,
+          all features are used.
+
+  - name: "BANKSY"
+    description: Options for the BANKSY embedding. See `banksy/banksy` for details.
+    arguments:
+      - name: "--k_geom"
+        type: integer
+        default: 15
+        min: 1
+        description: |
+          Number of spatial nearest neighbours (per cell) that define its
+          neighbourhood. Recommended ~15-18 for imaging-based single-cell
+          resolution technologies (Xenium, MERFISH, CosMx), ~6 for Visium.
+      - name: "--nbr_weight_decay"
+        type: string
+        default: "scaled_gaussian"
+        choices: ["uniform", "reciprocal", "reciprocal_squared", "scaled_gaussian", "ranked"]
+        description: How neighbour influence decays with distance.
+      - name: "--max_m"
+        type: integer
+        default: 1
+        choices: [0, 1]
+        description: |
+          Highest-order azimuthal Gabor filter (AGF) to compute. `0` disables
+          the AGF term.
+      - name: "--lambda_param"
+        type: double
+        default: 0.8
+        min: 0.0
+        max: 1.0
+        description: |
+          Weight of the neighbourhood contribution relative to a cell's own
+          expression. ~0.2 is suited to refining cell typing, ~0.8 (default)
+          to tissue domain segmentation.
+      - name: "--pca_dims"
+        type: integer
+        default: 20
+        min: 1
+        description: Number of principal components to compute on the BANKSY matrix.
+      - name: "--random_state"
+        type: integer
+        default: 0
+        min: 0
+        description: Random seed for the PCA.
+      - name: "--output_obsm_embedding"
+        type: string
+        default: "banksy_embedding"
+        description: Key of the `.obsm` field where the BANKSY PCA embedding is stored.
+
+  - name: "Neighbour calculation"
+    description: Options for the neighbour search on the BANKSY embedding.
+    arguments:
+      - name: "--uns_neighbors"
+        type: string
+        default: "banksy_neighbors"
+        description: In which `.uns` slot to store various neighbor output objects.
+      - name: "--obsp_neighbor_distances"
+        type: string
+        default: "banksy_distances"
+        description: In which `.obsp` slot to store the distance matrix between the resulting neighbors.
+      - name: "--obsp_neighbor_connectivities"
+        type: string
+        default: "banksy_connectivities"
+        description: In which `.obsp` slot to store the connectivities matrix between the resulting neighbors.
+
+  - name: "Leiden clustering"
+    arguments:
+      - name: "--leiden_resolution"
+        type: double
+        multiple: true
+        default: [1.0]
+        description: |
+          Control the coarseness of the clustering. Higher values lead to more clusters.
+          Multiple values result in one `.obs` column per resolution.
+      - name: "--obs_cluster"
+        type: string
+        default: "banksy_leiden"
+        description: |
+          Prefix for the `.obs` keys under which to store the cluster labels. Newly created
+          columns in `.obs` are named after this value, suffixed with an underscore and
+          one of the resolutions specified in `--leiden_resolution`.
+
+  - name: "UMAP"
+    arguments:
+      - name: "--obsm_umap"
+        type: string
+        default: "X_banksy_umap"
+        description: In which `.obsm` slot to store the resulting UMAP embedding.
+
+  - name: "Outputs"
+    arguments:
+      - name: "--output"
+        type: file
+        required: true
+        direction: output
+        description: Destination path to the output.
+        example: output.h5mu
+
+dependencies:
+  - name: banksy/banksy
+  - name: workflows/multiomics/neighbors_leiden_umap
+    repository: openpipeline
+
+resources:
+  - type: nextflow_script
+    path: main.nf
+    entrypoint: run_wf
+test_resources:
+  - type: nextflow_script
+    path: test.nf
+    entrypoint: test_wf
+  - path: /resources_test/cosmx/Lung5_tiny_processed.h5mu
+  - path: /resources_test/visium/visium_tiny_processed.h5mu
+runners:
+  - type: nextflow
