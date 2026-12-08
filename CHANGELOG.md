@@ -28,6 +28,8 @@
 
 * `workflows/spatial_domains/scvi_cellcharter`: Workflow to identify spatial domains with CellCharter, running scVI, the spatial neighborhood graph, CellCharter's neighborhood aggregation and CellCharter's clustering (PR #96).
 
+* `banksy/banksy`: Identify spatial domains or refine cell typing with BANKSY, which augments each cell's expression with that of its spatial neighbourhood, followed by PCA, neighbour graph construction and Leiden clustering (PR #83).
+
 * `xeniumranger/xeniumranger_rename`: Component to change the region name and cassette name throughout all Xenium Onboard Analysis (XOA) output files via Xenium Ranger 4.0 (PR #82).
 
 * `xeniumranger/xeniumranger_resegment`: Component to generate a new segmentation of the morphology image space by rerunning the Xenium Onboard Analysis (XOA) segmentation algorithms with modified parameters via Xenium Ranger 4.0 (PR #84).
