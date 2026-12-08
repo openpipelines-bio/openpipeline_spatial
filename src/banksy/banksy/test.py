@@ -1,8 +1,9 @@
 import sys
-import numpy as np
+
 import mudata as mu
-import scanpy as sc
+import numpy as np
 import pytest
+import scanpy as sc
 
 ## VIASH START
 meta = {
@@ -55,11 +56,10 @@ def test_simple_execution(run_component, tmp_path, input_normalized):
     assert adata.obsm["banksy_embedding"].dtype.kind == "f", (
         "Expected embedding to be float type"
     )
-
-    assert "banksy_cluster" in adata.obs, "Expected cluster labels in .obs"
-    assert adata.obs["banksy_cluster"].notna().all(), (
-        "Expected no missing cluster labels"
+    assert not np.isnan(adata.obsm["banksy_embedding"]).any(), (
+        "Expected no NaN values in the embedding"
     )
+    assert "banksy_cluster" not in adata.obs, "Clustering is not part of this component"
 
 
 def test_custom_output_keys(run_component, tmp_path, input_normalized):
@@ -75,8 +75,6 @@ def test_custom_output_keys(run_component, tmp_path, input_normalized):
             "10",
             "--output_obsm_embedding",
             "my_embedding",
-            "--output_obs_cluster",
-            "my_cluster",
             "--output",
             str(output),
         ]
@@ -86,7 +84,6 @@ def test_custom_output_keys(run_component, tmp_path, input_normalized):
     mdata = mu.read_h5mu(output)
     adata = mdata.mod["rna"]
     assert "my_embedding" in adata.obsm, "Expected embedding under custom obsm key"
-    assert "my_cluster" in adata.obs, "Expected cluster labels under custom obs key"
 
 
 def test_lambda_changes_embedding(run_component, tmp_path, input_normalized):

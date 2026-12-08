@@ -1,9 +1,9 @@
 import sys
+
 import mudata as mu
 import scanpy as sc
-
-from banksy.initialize_banksy import initialize_banksy
 from banksy.embed_banksy import generate_banksy_matrix
+from banksy.initialize_banksy import initialize_banksy
 
 ## VIASH START
 par = {
@@ -17,20 +17,18 @@ par = {
     "max_m": 1,
     "lambda_param": 0.8,
     "pca_dims": 20,
-    "resolution": 1.0,
     "random_state": 0,
     "output": "foo.h5mu",
     "output_obsm_embedding": "banksy_embedding",
-    "output_obs_cluster": "banksy_cluster",
     "output_compression": None,
 }
 meta = {"resources_dir": "src/utils"}
 ## VIASH END
 
 sys.path.append(meta["resources_dir"])
+from compress_h5mu import write_h5ad_to_h5mu_with_compression
 from setup_logger import setup_logger
 from subset_vars import subset_vars
-from compress_h5mu import write_h5ad_to_h5mu_with_compression
 
 logger = setup_logger()
 
@@ -79,9 +77,11 @@ banksy_dict, _ = generate_banksy_matrix(
 )
 bm_adata = banksy_dict[par["nbr_weight_decay"]][par["lambda_param"]]["adata"]
 
-## Downstream clustering: standard scanpy PCA -> neighbours -> Leiden.
+## Dimensionality reduction: standard scanpy PCA on the BANKSY-augmented matrix.
 # generate_banksy_matrix does not copy .obsm/.uns/.layers onto bm_adata, but
-# none of that is needed here: PCA/neighbours/Leiden only touch .X.
+# none of that is needed here: PCA only touches .X. Neighbour search and
+# clustering are intentionally not part of this component; see the
+# workflows/spatial_domains/banksy_leiden workflow.
 n_comps = min(par["pca_dims"], min(bm_adata.shape) - 1)
 if n_comps < par["pca_dims"]:
     logger.warning(
@@ -92,25 +92,11 @@ if n_comps < par["pca_dims"]:
 logger.info(f"Running PCA ({n_comps} components)...")
 sc.pp.pca(bm_adata, n_comps=n_comps, random_state=par["random_state"])
 
-logger.info("Computing neighbour graph on the BANKSY PCA embedding...")
-sc.pp.neighbors(bm_adata, random_state=par["random_state"])
-
-logger.info(f"Running Leiden clustering (resolution={par['resolution']})...")
-sc.tl.leiden(
-    bm_adata,
-    resolution=par["resolution"],
-    key_added="cluster",
-    flavor="igraph",
-    n_iterations=2,
-    random_state=par["random_state"],
-)
-
 ## Store results back onto the original (full gene space) adata.
-# Both outputs are indexed on .obs, which subset_vars never touches, so no
+# The embedding is indexed on .obs, which subset_vars never touches, so no
 # reindexing is needed regardless of whether --var_input was set.
 logger.info("Storing results...")
 adata.obsm[par["output_obsm_embedding"]] = bm_adata.obsm["X_pca"]
-adata.obs[par["output_obs_cluster"]] = bm_adata.obs["cluster"].to_numpy()
 
 logger.info(f"Writing output to '{par['output']}'...")
 write_h5ad_to_h5mu_with_compression(

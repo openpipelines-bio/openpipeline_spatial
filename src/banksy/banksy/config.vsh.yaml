@@ -2,19 +2,22 @@ name: banksy
 scope: "public"
 namespace: banksy
 description: |
-  Identify spatial domains and refine cell typing with BANKSY (Building
-  Aggregates with a Neighborhood Kernel and Spatial Yardstick).
+  Compute a spatially-aware BANKSY embedding (Building Aggregates with a
+  Neighborhood Kernel and Spatial Yardstick).
 
   BANKSY augments each cell's own (z-scored) expression profile with the
   z-scored mean expression of its `--k_geom` spatial nearest neighbours, and
   optionally an azimuthal Gabor filter (AGF) term capturing the directionality
   of that neighbourhood. The `--lambda_param` mixing weight controls how much
   the neighbourhood contributes relative to a cell's own expression: low
-  values (~0.2) refine cell typing, high values (~0.8) yield tissue domain
-  segmentation, where spatially colocalized cells of different types are
-  grouped into the same domain. PCA, a k-nearest-neighbour graph and Leiden
-  clustering are then run on this augmented representation to produce the
-  final domain/cell-type labels.
+  values (~0.2) are suited to refining cell typing, high values (~0.8) to
+  tissue domain segmentation, where spatially colocalized cells of different
+  types are grouped into the same domain. PCA is then run on this augmented
+  matrix and the result is stored in `.obsm`.
+
+  This component stops at the embedding. To obtain domain or cell-type
+  labels, build a neighbour graph and cluster the embedding, for example with
+  the `workflows/spatial_domains/banksy_leiden` workflow.
 
   Assumes `.X` (or `--layer`) contains library-size-normalised, log1p-
   transformed expression - BANKSY does not normalise internally. Builds its
@@ -59,7 +62,7 @@ argument_groups:
           Key in `.var` that indicates which features to include as input
           (a boolean column, e.g. highly variable genes). If not provided,
           all features are used. Only affects which genes are used to compute
-          the BANKSY embedding/clustering; the output retains all features.
+          the BANKSY embedding; the output retains all features.
 
   - name: "BANKSY Spatial Graph"
     arguments:
@@ -100,8 +103,8 @@ argument_groups:
         description: |
           Weight of the neighbourhood contribution relative to a cell's own
           expression. `0` ignores space entirely (plain cell typing); `~0.2`
-          refines cell typing; `~0.8` (default) performs tissue domain
-          segmentation, the primary use case of this component.
+          is suited to refining cell typing; `~0.8` (default) to tissue
+          domain segmentation.
       - name: "--pca_dims"
         type: integer
         default: 20
@@ -109,21 +112,11 @@ argument_groups:
         description: |
           Number of principal components to compute on the BANKSY-augmented
           feature matrix. Automatically capped to fit small inputs.
-
-  - name: "Clustering"
-    arguments:
-      - name: "--resolution"
-        type: double
-        default: 1.0
-        min: 0.0
-        description: |
-          Leiden clustering resolution on the BANKSY PCA embedding. Higher
-          values yield more, smaller clusters.
       - name: "--random_state"
         type: integer
         default: 0
         min: 0
-        description: Random seed for PCA/neighbours/Leiden reproducibility.
+        description: Random seed for PCA reproducibility.
 
   - name: "Outputs"
     arguments:
@@ -139,13 +132,6 @@ argument_groups:
         description: |
           Key of the `.obsm` field where the BANKSY PCA embedding will be
           stored.
-      - name: "--output_obs_cluster"
-        type: string
-        default: "banksy_cluster"
-        description: |
-          Key of the `.obs` field where the resulting Leiden cluster labels
-          (domains at high `--lambda_param`, refined cell types at low
-          `--lambda_param`) will be stored.
     __merge__: [., /src/base/h5_compression_argument.yaml]
 
 resources:
