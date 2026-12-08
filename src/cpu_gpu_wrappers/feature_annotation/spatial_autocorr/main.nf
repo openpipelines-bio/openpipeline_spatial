@@ -20,6 +20,7 @@ workflow run_wf {
         "two_tailed": "two_tailed",
         "corr_method": "corr_method",
         "use_sparse": "use_sparse",
+        "managed_memory": "managed_memory",
         "output": "output"
       ],
       toState: ["output": "output"]
