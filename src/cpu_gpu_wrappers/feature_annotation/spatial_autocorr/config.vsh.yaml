@@ -101,8 +101,6 @@ argument_groups:
         choices: ["gzip", "lzf"]
         description: The compression format to be used on the output h5mu object.
 
-  - __merge__: /src/base/managed_memory_argument_group.yaml
-
   - name: Squidpy options
     description: Exposed only by the CPU (squidpy) variant (--device_type cpu).
     arguments:
