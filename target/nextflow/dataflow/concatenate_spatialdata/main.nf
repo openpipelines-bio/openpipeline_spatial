@@ -3084,6 +3084,19 @@ meta = [
           "direction" : "input",
           "multiple" : true,
           "multiple_sep" : ","
+        },
+        {
+          "type" : "string",
+          "name" : "--sample_names",
+          "description" : "Names of the samples, in the same order as `--inputs`. If set, give\none unique name for each input. The names are used as values in the\n`--anndata_label` column. For two or more inputs, they are also\nadded as suffixes to element and table names. If not set, the names\ncome from the input file names, with numeric suffixes added to make\nthem unique.\n",
+          "example" : [
+            "sample1",
+            "sample2"
+          ],
+          "required" : false,
+          "direction" : "input",
+          "multiple" : true,
+          "multiple_sep" : ","
         }
       ]
     },
@@ -3110,6 +3123,18 @@ meta = [
           "description" : "Name of the concatenated main table in the output SpatialData object.\n",
           "default" : [
             "table"
+          ],
+          "required" : false,
+          "direction" : "input",
+          "multiple" : false,
+          "multiple_sep" : ";"
+        },
+        {
+          "type" : "boolean",
+          "name" : "--add_sample_tables",
+          "description" : "Whether to add the main table of each input to the output SpatialData\nobject, in addition to the concatenated main table. Sample tables\nare named \\"<input_table>-<sample>\\". For a single input, the input\ntable keeps its name and is replaced if it has the same name as\n`--output_table`. Other tables are always kept.\n",
+          "default" : [
+            true
           ],
           "required" : false,
           "direction" : "input",
@@ -3408,7 +3433,7 @@ meta = [
     "engine" : "docker|native",
     "output" : "/home/runner/work/openpipeline_spatial/openpipeline_spatial/target/nextflow/dataflow/concatenate_spatialdata",
     "viash_version" : "0.9.7",
-    "git_commit" : "0cb64be1fd2c4d10baf84573d78db19ba5fc4e1b",
+    "git_commit" : "fd03f7031fed97d09618990a04dd3d9699c7bc90",
     "git_remote" : "https://github.com/openpipelines-bio/openpipeline_spatial"
   },
   "package_config" : {
@@ -3466,8 +3491,10 @@ import spatialdata as sd
 par = {
   'inputs': $( if [ ! -z ${VIASH_PAR_INPUTS+x} ]; then echo "r'${VIASH_PAR_INPUTS//\\'/\\'\\"\\'\\"r\\'}'.split(',')"; else echo None; fi ),
   'input_table': $( if [ ! -z ${VIASH_PAR_INPUT_TABLE+x} ]; then echo "r'${VIASH_PAR_INPUT_TABLE//\\'/\\'\\"\\'\\"r\\'}'.split(',')"; else echo None; fi ),
+  'sample_names': $( if [ ! -z ${VIASH_PAR_SAMPLE_NAMES+x} ]; then echo "r'${VIASH_PAR_SAMPLE_NAMES//\\'/\\'\\"\\'\\"r\\'}'.split(',')"; else echo None; fi ),
   'output': $( if [ ! -z ${VIASH_PAR_OUTPUT+x} ]; then echo "r'${VIASH_PAR_OUTPUT//\\'/\\'\\"\\'\\"r\\'}'"; else echo None; fi ),
   'output_table': $( if [ ! -z ${VIASH_PAR_OUTPUT_TABLE+x} ]; then echo "r'${VIASH_PAR_OUTPUT_TABLE//\\'/\\'\\"\\'\\"r\\'}'"; else echo None; fi ),
+  'add_sample_tables': $( if [ ! -z ${VIASH_PAR_ADD_SAMPLE_TABLES+x} ]; then echo "r'${VIASH_PAR_ADD_SAMPLE_TABLES//\\'/\\'\\"\\'\\"r\\'}'.lower() == 'true'"; else echo None; fi ),
   'attrs_merge': $( if [ ! -z ${VIASH_PAR_ATTRS_MERGE+x} ]; then echo "r'${VIASH_PAR_ATTRS_MERGE//\\'/\\'\\"\\'\\"r\\'}'"; else echo None; fi ),
   'anndata_join': $( if [ ! -z ${VIASH_PAR_ANNDATA_JOIN+x} ]; then echo "r'${VIASH_PAR_ANNDATA_JOIN//\\'/\\'\\"\\'\\"r\\'}'"; else echo None; fi ),
   'anndata_merge': $( if [ ! -z ${VIASH_PAR_ANNDATA_MERGE+x} ]; then echo "r'${VIASH_PAR_ANNDATA_MERGE//\\'/\\'\\"\\'\\"r\\'}'"; else echo None; fi ),
@@ -3563,12 +3590,25 @@ def main(par):
             "for each input, or do not set --input_table."
         )
 
+    if not par["sample_names"]:
+        par["sample_names"] = get_unique_names_from_inputs(par["inputs"])
+    elif len(par["sample_names"]) != len(par["inputs"]):
+        raise ValueError(
+            f"Got {len(par['sample_names'])} values for --sample_names and "
+            f"{len(par['inputs'])} values for --inputs. Give one sample name "
+            "for each input, or do not set --sample_names."
+        )
+    elif len(set(par["sample_names"])) != len(par["sample_names"]):
+        raise ValueError(
+            f"Values for --sample_names must be unique, got {par['sample_names']}."
+        )
+
     if len(par["inputs"]) == 1:
         logger.warning(
             "Only one input provided – writing to output without concatenation."
         )
         logger.info("Reading single input '%s'", par["inputs"][0])
-        name = get_unique_names_from_inputs(par["inputs"])[0]
+        name = par["sample_names"][0]
         sdata = sd.read_zarr(par["inputs"][0])
         check_table(sdata, par["input_table"][0], par["inputs"][0])
 
@@ -3586,18 +3626,31 @@ def main(par):
         if original_attrs is not None:
             sdata[par["output_table"]].uns["spatialdata_attrs"] = original_attrs
 
+        if (
+            not par["add_sample_tables"]
+            and par["input_table"][0] != par["output_table"]
+        ):
+            logger.info("Removing sample table '%s'", par["input_table"][0])
+            del sdata[par["input_table"][0]]
+
         logger.info("Writing SpatialData to '%s'", par["output"])
         sdata.write(par["output"])
         logger.info("Done.")
         return 0
 
     logger.info("Reading %d SpatialData objects…", len(par["inputs"]))
-    names = get_unique_names_from_inputs(par["inputs"])
     sdatas = {}
-    for name, input_path, input_table in zip(names, par["inputs"], par["input_table"]):
+    main_tables = {}
+    for name, input_path, input_table in zip(
+        par["sample_names"], par["inputs"], par["input_table"]
+    ):
         logger.info("  %s  ←  %s (table '%s')", name, input_path, input_table)
         sdatas[name] = sd.read_zarr(input_path)
         check_table(sdatas[name], input_table, input_path)
+        main_tables[name] = sdatas[name][input_table]
+        if not par["add_sample_tables"]:
+            logger.info("  Removing sample table '%s' from %s", input_table, name)
+            del sdatas[name][input_table]
 
     logger.info("Concatenating SpatialData objects…")
     concatenated = sd.concatenate(
@@ -3612,8 +3665,7 @@ def main(par):
     all_new_regions = []
     updated_tables = {}
 
-    for (name, sdata_item), input_table in zip(sdatas.items(), par["input_table"]):
-        table = sdata_item[input_table]
+    for name, table in main_tables.items():
         attrs = table.uns.get("spatialdata_attrs")
 
         if attrs is None:

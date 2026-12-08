@@ -8,8 +8,10 @@ import spatialdata as sd
 par = {
     "inputs": ["input1.zarr", "input2.zarr"],
     "input_table": None,
+    "sample_names": None,
     "output": "output.zarr",
     "output_table": "table",
+    "add_sample_tables": True,
     "attrs_merge": None,
     "anndata_join": "inner",
     "anndata_merge": None,
@@ -81,12 +83,25 @@ def main(par):
             "for each input, or do not set --input_table."
         )
 
+    if not par["sample_names"]:
+        par["sample_names"] = get_unique_names_from_inputs(par["inputs"])
+    elif len(par["sample_names"]) != len(par["inputs"]):
+        raise ValueError(
+            f"Got {len(par['sample_names'])} values for --sample_names and "
+            f"{len(par['inputs'])} values for --inputs. Give one sample name "
+            "for each input, or do not set --sample_names."
+        )
+    elif len(set(par["sample_names"])) != len(par["sample_names"]):
+        raise ValueError(
+            f"Values for --sample_names must be unique, got {par['sample_names']}."
+        )
+
     if len(par["inputs"]) == 1:
         logger.warning(
             "Only one input provided – writing to output without concatenation."
         )
         logger.info("Reading single input '%s'", par["inputs"][0])
-        name = get_unique_names_from_inputs(par["inputs"])[0]
+        name = par["sample_names"][0]
         sdata = sd.read_zarr(par["inputs"][0])
         check_table(sdata, par["input_table"][0], par["inputs"][0])
 
@@ -104,18 +119,31 @@ def main(par):
         if original_attrs is not None:
             sdata[par["output_table"]].uns["spatialdata_attrs"] = original_attrs
 
+        if (
+            not par["add_sample_tables"]
+            and par["input_table"][0] != par["output_table"]
+        ):
+            logger.info("Removing sample table '%s'", par["input_table"][0])
+            del sdata[par["input_table"][0]]
+
         logger.info("Writing SpatialData to '%s'", par["output"])
         sdata.write(par["output"])
         logger.info("Done.")
         return 0
 
     logger.info("Reading %d SpatialData objects…", len(par["inputs"]))
-    names = get_unique_names_from_inputs(par["inputs"])
     sdatas = {}
-    for name, input_path, input_table in zip(names, par["inputs"], par["input_table"]):
+    main_tables = {}
+    for name, input_path, input_table in zip(
+        par["sample_names"], par["inputs"], par["input_table"]
+    ):
         logger.info("  %s  ←  %s (table '%s')", name, input_path, input_table)
         sdatas[name] = sd.read_zarr(input_path)
         check_table(sdatas[name], input_table, input_path)
+        main_tables[name] = sdatas[name][input_table]
+        if not par["add_sample_tables"]:
+            logger.info("  Removing sample table '%s' from %s", input_table, name)
+            del sdatas[name][input_table]
 
     logger.info("Concatenating SpatialData objects…")
     concatenated = sd.concatenate(
@@ -130,8 +158,7 @@ def main(par):
     all_new_regions = []
     updated_tables = {}
 
-    for (name, sdata_item), input_table in zip(sdatas.items(), par["input_table"]):
-        table = sdata_item[input_table]
+    for name, table in main_tables.items():
         attrs = table.uns.get("spatialdata_attrs")
 
         if attrs is None:

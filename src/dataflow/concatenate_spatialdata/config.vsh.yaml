@@ -26,6 +26,18 @@ argument_groups:
           Names of the main tables in the input SpatialData objects, in the same
           order as `--inputs`. If set, give one name for each input. If not
           set, "table" is used for all inputs.
+      - name: --sample_names
+        type: string
+        multiple: true
+        multiple_sep: ","
+        example: [sample1, sample2]
+        description: |
+          Names of the samples, in the same order as `--inputs`. If set, give
+          one unique name for each input. The names are used as values in the
+          `--anndata_label` column. For two or more inputs, they are also
+          added as suffixes to element and table names. If not set, the names
+          come from the input file names, with numeric suffixes added to make
+          them unique.
 
   - name: Outputs
     arguments:
@@ -41,6 +53,15 @@ argument_groups:
         default: table
         description: |
           Name of the concatenated main table in the output SpatialData object.
+      - name: --add_sample_tables
+        type: boolean
+        default: true
+        description: |
+          Whether to add the main table of each input to the output SpatialData
+          object, in addition to the concatenated main table. Sample tables
+          are named "<input_table>-<sample>". For a single input, the input
+          table keeps its name and is replaced if it has the same name as
+          `--output_table`. Other tables are always kept.
 
   - name: SpatialData options
     description: |

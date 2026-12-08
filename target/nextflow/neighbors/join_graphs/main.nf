@@ -3371,7 +3371,7 @@ meta = [
     "engine" : "docker",
     "output" : "/home/runner/work/openpipeline_spatial/openpipeline_spatial/target/nextflow/neighbors/join_graphs",
     "viash_version" : "0.9.7",
-    "git_commit" : "0cb64be1fd2c4d10baf84573d78db19ba5fc4e1b",
+    "git_commit" : "fd03f7031fed97d09618990a04dd3d9699c7bc90",
     "git_remote" : "https://github.com/openpipelines-bio/openpipeline_spatial"
   },
   "package_config" : {

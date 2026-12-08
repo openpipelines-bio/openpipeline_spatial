@@ -459,9 +459,9 @@ RUN pip install --upgrade pip && \
 
 LABEL org.opencontainers.image.authors="Dorien Roosen"
 LABEL org.opencontainers.image.description="Companion container for running component test_workflows/spatial_domains nichecompass_leiden_test"
-LABEL org.opencontainers.image.created="2026-12-08T16:13:11Z"
+LABEL org.opencontainers.image.created="2026-12-08T16:41:10Z"
 LABEL org.opencontainers.image.source="https://github.com/openpipelines-bio/openpipeline_spatial"
-LABEL org.opencontainers.image.revision="0cb64be1fd2c4d10baf84573d78db19ba5fc4e1b"
+LABEL org.opencontainers.image.revision="fd03f7031fed97d09618990a04dd3d9699c7bc90"
 LABEL org.opencontainers.image.version="build_main"
 
 VIASHDOCKER
