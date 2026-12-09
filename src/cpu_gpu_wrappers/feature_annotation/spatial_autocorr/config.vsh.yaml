@@ -44,6 +44,11 @@ argument_groups:
         description: |
           Subset of genes (from .var_names) to compute autocorrelation for.
           If unset, highly variable genes (if annotated) or all genes are used.
+      - name: "--use_all_genes"
+        type: boolean
+        default: false
+        description: |
+          Use all genes even if highly variable genes are annotated in .var.
 
   - __merge__: /src/base/device_type_argument.yaml
 
@@ -104,11 +109,6 @@ argument_groups:
   - name: Squidpy options
     description: Exposed only by the CPU (squidpy) variant (--device_type cpu).
     arguments:
-      - name: "--use_all_genes"
-        type: boolean
-        default: false
-        description: |
-          Use all genes even if highly variable genes are annotated in .var.
       - name: "--attr"
         type: string
         default: "X"

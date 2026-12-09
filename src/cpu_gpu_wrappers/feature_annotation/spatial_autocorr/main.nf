@@ -20,6 +20,7 @@ workflow run_wf {
         "two_tailed": "two_tailed",
         "corr_method": "corr_method",
         "use_sparse": "use_sparse",
+        "use_all_genes": "use_all_genes",
         "managed_memory": "managed_memory",
         "output": "output"
       ],
