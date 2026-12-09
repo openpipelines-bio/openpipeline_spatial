@@ -15,6 +15,10 @@ repositories:
     repo: openpipeline
     type: vsh
     tag: v5.0.0
+  - name: openpipeline_rapids
+    repo: openpipeline_rapids
+    type: vsh
+    tag: v0.4.0
 
 info:
   test_resources:

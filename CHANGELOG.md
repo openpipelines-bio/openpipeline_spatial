@@ -20,6 +20,8 @@
 
 ## NEW FUNCTIONALITY
 
+* `cpu_gpu_wrappers/feature_annotation/spatial_autocorr`: Wrapper that selects with `--device_type` (`cpu` or `gpu`, default `cpu`) between `feature_annotation/spatial_autocorr` (squidpy) and `squidpy/spatial_autocorr` from `openpipeline_rapids` (rapids-singlecell). Requires `openpipeline_rapids` v0.4.0 (PR #122).
+
 * `segmentation/cellpose_sam`: Component to segment cells or nuclei from a spatial image using Cellpose-SAM, Cellpose's SAM-based generalist segmentation model (PR #80, PR #102).
 
 * `segmentation/cellpose3`: Component to segment cells or nuclei from an image in a SpatialData Zarr store (e.g. Xenium `morphology_focus`) using Cellpose3, writing the resulting instance segmentation mask back as a labels element (PR
