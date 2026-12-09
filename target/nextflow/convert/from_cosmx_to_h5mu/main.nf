@@ -3170,6 +3170,12 @@ meta = [
       "name" : "openpipeline",
       "repo" : "openpipeline",
       "tag" : "v5.0.0"
+    },
+    {
+      "type" : "vsh",
+      "name" : "openpipeline_rapids",
+      "repo" : "openpipeline_rapids",
+      "tag" : "v0.4.0"
     }
   ],
   "links" : {
@@ -3330,7 +3336,7 @@ meta = [
     "engine" : "docker",
     "output" : "/home/runner/work/openpipeline_spatial/openpipeline_spatial/target/nextflow/convert/from_cosmx_to_h5mu",
     "viash_version" : "0.9.7",
-    "git_commit" : "ee53b0f13b1fe57e54445819b1a14dd80b9908cb",
+    "git_commit" : "67b6879c2ec87e6e54b0919754b77a78092670bb",
     "git_remote" : "https://github.com/openpipelines-bio/openpipeline_spatial"
   },
   "package_config" : {
@@ -3351,6 +3357,12 @@ meta = [
         "name" : "openpipeline",
         "repo" : "openpipeline",
         "tag" : "v5.0.0"
+      },
+      {
+        "type" : "vsh",
+        "name" : "openpipeline_rapids",
+        "repo" : "openpipeline_rapids",
+        "tag" : "v0.4.0"
       }
     ],
     "viash_version" : "0.9.7",
