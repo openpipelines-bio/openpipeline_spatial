@@ -3330,7 +3330,7 @@ meta = [
     "engine" : "docker",
     "output" : "/home/runner/work/openpipeline_spatial/openpipeline_spatial/target/nextflow/convert/from_spatialdata_to_h5mu",
     "viash_version" : "0.9.7",
-    "git_commit" : "fd03f7031fed97d09618990a04dd3d9699c7bc90",
+    "git_commit" : "ee53b0f13b1fe57e54445819b1a14dd80b9908cb",
     "git_remote" : "https://github.com/openpipelines-bio/openpipeline_spatial"
   },
   "package_config" : {

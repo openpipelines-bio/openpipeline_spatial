@@ -1,0 +1,403 @@
+name: "banksy_leiden"
+namespace: "workflows/spatial_domains"
+version: "build_main"
+authors:
+- name: "Mirte De Temmerman"
+  roles:
+  - "author"
+  info:
+    links:
+      github: "mimi-DT"
+      linkedin: "mirtedt"
+argument_groups:
+- name: "Inputs"
+  arguments:
+  - type: "string"
+    name: "--id"
+    description: "ID of the sample."
+    info: null
+    example:
+    - "foo"
+    required: true
+    direction: "input"
+    multiple: false
+    multiple_sep: ";"
+  - type: "file"
+    name: "--input"
+    alternatives:
+    - "-i"
+    description: "Path to the sample."
+    info: null
+    example:
+    - "input.h5mu"
+    must_exist: true
+    create_parent: true
+    required: true
+    direction: "input"
+    multiple: false
+    multiple_sep: ";"
+  - type: "string"
+    name: "--modality"
+    description: "Which modality to process."
+    info: null
+    default:
+    - "rna"
+    required: false
+    direction: "input"
+    multiple: false
+    multiple_sep: ";"
+  - type: "string"
+    name: "--layer"
+    description: "Layer containing library-size-normalised, log1p-transformed\nexpression\
+      \ to use. If not provided, `.X` is used.\n"
+    info: null
+    required: false
+    direction: "input"
+    multiple: false
+    multiple_sep: ";"
+  - type: "string"
+    name: "--input_obsm_spatial_coords"
+    description: "Key in `.obsm` where spatial coordinates are stored."
+    info: null
+    default:
+    - "spatial"
+    required: false
+    direction: "input"
+    multiple: false
+    multiple_sep: ";"
+  - type: "string"
+    name: "--var_input"
+    description: "Key in `.var` that indicates which features to include as input\n\
+      (a boolean column, e.g. highly variable genes). If not provided,\nall features\
+      \ are used.\n"
+    info: null
+    required: false
+    direction: "input"
+    multiple: false
+    multiple_sep: ";"
+- name: "BANKSY"
+  description: "Options for the BANKSY embedding."
+  arguments:
+  - type: "integer"
+    name: "--k_geom"
+    description: "Number of spatial nearest neighbours (per cell) that define its\n\
+      neighbourhood. Recommended ~15-18 for imaging-based single-cell\nresolution\
+      \ technologies (Xenium, MERFISH, CosMx), ~6 for Visium.\n"
+    info: null
+    default:
+    - 15
+    required: false
+    min: 1
+    direction: "input"
+    multiple: false
+    multiple_sep: ";"
+  - type: "string"
+    name: "--nbr_weight_decay"
+    description: "How neighbour influence decays with distance."
+    info: null
+    default:
+    - "scaled_gaussian"
+    required: false
+    choices:
+    - "uniform"
+    - "reciprocal"
+    - "reciprocal_squared"
+    - "scaled_gaussian"
+    - "ranked"
+    direction: "input"
+    multiple: false
+    multiple_sep: ";"
+  - type: "integer"
+    name: "--max_m"
+    description: "Highest-order azimuthal Gabor filter (AGF) to compute. `0` disables\n\
+      the AGF term.\n"
+    info: null
+    default:
+    - 1
+    required: false
+    choices:
+    - 0
+    - 1
+    direction: "input"
+    multiple: false
+    multiple_sep: ";"
+  - type: "double"
+    name: "--lambda_param"
+    description: "Weight of the neighbourhood contribution relative to a cell's own\n\
+      expression. ~0.2 is suited to refining cell typing, ~0.8 (default)\nto tissue\
+      \ domain segmentation.\n"
+    info: null
+    default:
+    - 0.8
+    required: false
+    min: 0.0
+    max: 1.0
+    direction: "input"
+    multiple: false
+    multiple_sep: ";"
+  - type: "integer"
+    name: "--pca_dims"
+    description: "Number of principal components to compute on the BANKSY matrix."
+    info: null
+    default:
+    - 20
+    required: false
+    min: 1
+    direction: "input"
+    multiple: false
+    multiple_sep: ";"
+  - type: "integer"
+    name: "--random_state"
+    description: "Random seed for the PCA."
+    info: null
+    default:
+    - 0
+    required: false
+    min: 0
+    direction: "input"
+    multiple: false
+    multiple_sep: ";"
+  - type: "string"
+    name: "--output_obsm_embedding"
+    description: "Key of the `.obsm` field where the BANKSY PCA embedding is stored."
+    info: null
+    default:
+    - "banksy_embedding"
+    required: false
+    direction: "input"
+    multiple: false
+    multiple_sep: ";"
+- name: "Neighbour calculation"
+  description: "Options for the neighbour search on the BANKSY embedding."
+  arguments:
+  - type: "string"
+    name: "--uns_neighbors"
+    description: "In which `.uns` slot to store various neighbor output objects."
+    info: null
+    default:
+    - "banksy_neighbors"
+    required: false
+    direction: "input"
+    multiple: false
+    multiple_sep: ";"
+  - type: "string"
+    name: "--obsp_neighbor_distances"
+    description: "In which `.obsp` slot to store the distance matrix between the resulting\
+      \ neighbors."
+    info: null
+    default:
+    - "banksy_distances"
+    required: false
+    direction: "input"
+    multiple: false
+    multiple_sep: ";"
+  - type: "string"
+    name: "--obsp_neighbor_connectivities"
+    description: "In which `.obsp` slot to store the connectivities matrix between\
+      \ the resulting neighbors."
+    info: null
+    default:
+    - "banksy_connectivities"
+    required: false
+    direction: "input"
+    multiple: false
+    multiple_sep: ";"
+- name: "Leiden clustering"
+  arguments:
+  - type: "double"
+    name: "--leiden_resolution"
+    description: "Control the coarseness of the clustering. Higher values lead to\
+      \ more clusters.\nMultiple values result in one `.obs` column per resolution.\n"
+    info: null
+    default:
+    - 1.0
+    required: false
+    direction: "input"
+    multiple: true
+    multiple_sep: ";"
+  - type: "string"
+    name: "--obs_cluster"
+    description: "Prefix for the `.obs` keys under which to store the cluster labels.\
+      \ Newly created\ncolumns in `.obs` are named after this value, suffixed with\
+      \ an underscore and\none of the resolutions specified in `--leiden_resolution`.\n"
+    info: null
+    default:
+    - "banksy_leiden"
+    required: false
+    direction: "input"
+    multiple: false
+    multiple_sep: ";"
+- name: "UMAP"
+  arguments:
+  - type: "string"
+    name: "--obsm_umap"
+    description: "In which `.obsm` slot to store the resulting UMAP embedding."
+    info: null
+    default:
+    - "X_banksy_umap"
+    required: false
+    direction: "input"
+    multiple: false
+    multiple_sep: ";"
+- name: "Outputs"
+  arguments:
+  - type: "file"
+    name: "--output"
+    description: "Destination path to the output."
+    info: null
+    example:
+    - "output.h5mu"
+    must_exist: true
+    create_parent: true
+    required: true
+    direction: "output"
+    multiple: false
+    multiple_sep: ";"
+resources:
+- type: "nextflow_script"
+  path: "main.nf"
+  is_executable: true
+  entrypoint: "run_wf"
+- type: "file"
+  path: "nextflow_labels.config"
+  dest: "nextflow_labels.config"
+description: "A pipeline to identify spatial domains or refine cell typing with BANKSY:\n\
+  compute the BANKSY embedding, followed by neighbour search, Leiden clustering\n\
+  and UMAP on that embedding.\n\nWhether the clusters correspond to tissue domains\
+  \ or to refined cell types is\ncontrolled by `--lambda_param`: ~0.8 (default) for\
+  \ domain segmentation, ~0.2 for\ncell typing.\n\nAssumes the expression in `.X`\
+  \ (or `--layer`) is library-size-normalised and\nlog1p-transformed.\n"
+test_resources:
+- type: "nextflow_script"
+  path: "test.nf"
+  is_executable: true
+  entrypoint: "test_wf"
+- type: "file"
+  path: "Lung5_tiny_processed.h5mu"
+- type: "file"
+  path: "visium_tiny_processed.h5mu"
+info:
+  test_dependencies:
+  - name: "banksy_leiden_test"
+    namespace: "test_workflows/spatial_domains"
+status: "enabled"
+scope:
+  image: "public"
+  target: "public"
+dependencies:
+- name: "banksy/banksy"
+  repository:
+    type: "local"
+- name: "workflows/multiomics/neighbors_leiden_umap"
+  repository:
+    type: "vsh"
+    repo: "openpipeline"
+    tag: "v5.0.0"
+repositories:
+- type: "vsh"
+  name: "openpipeline"
+  repo: "openpipeline"
+  tag: "v5.0.0"
+links:
+  repository: "https://github.com/openpipelines-bio/openpipeline_spatial"
+  docker_registry: "ghcr.io"
+runners:
+- type: "nextflow"
+  id: "nextflow"
+  directives:
+    tag: "$id"
+  auto:
+    simplifyInput: true
+    simplifyOutput: false
+    transcript: false
+    publish: false
+  config:
+    labels:
+      mem1gb: "memory = 1000000000.B"
+      mem2gb: "memory = 2000000000.B"
+      mem5gb: "memory = 5000000000.B"
+      mem10gb: "memory = 10000000000.B"
+      mem20gb: "memory = 20000000000.B"
+      mem50gb: "memory = 50000000000.B"
+      mem100gb: "memory = 100000000000.B"
+      mem200gb: "memory = 200000000000.B"
+      mem500gb: "memory = 500000000000.B"
+      mem1tb: "memory = 1000000000000.B"
+      mem2tb: "memory = 2000000000000.B"
+      mem5tb: "memory = 5000000000000.B"
+      mem10tb: "memory = 10000000000000.B"
+      mem20tb: "memory = 20000000000000.B"
+      mem50tb: "memory = 50000000000000.B"
+      mem100tb: "memory = 100000000000000.B"
+      mem200tb: "memory = 200000000000000.B"
+      mem500tb: "memory = 500000000000000.B"
+      mem1gib: "memory = 1073741824.B"
+      mem2gib: "memory = 2147483648.B"
+      mem4gib: "memory = 4294967296.B"
+      mem8gib: "memory = 8589934592.B"
+      mem16gib: "memory = 17179869184.B"
+      mem32gib: "memory = 34359738368.B"
+      mem64gib: "memory = 68719476736.B"
+      mem128gib: "memory = 137438953472.B"
+      mem256gib: "memory = 274877906944.B"
+      mem512gib: "memory = 549755813888.B"
+      mem1tib: "memory = 1099511627776.B"
+      mem2tib: "memory = 2199023255552.B"
+      mem4tib: "memory = 4398046511104.B"
+      mem8tib: "memory = 8796093022208.B"
+      mem16tib: "memory = 17592186044416.B"
+      mem32tib: "memory = 35184372088832.B"
+      mem64tib: "memory = 70368744177664.B"
+      mem128tib: "memory = 140737488355328.B"
+      mem256tib: "memory = 281474976710656.B"
+      mem512tib: "memory = 562949953421312.B"
+      cpu1: "cpus = 1"
+      cpu2: "cpus = 2"
+      cpu5: "cpus = 5"
+      cpu10: "cpus = 10"
+      cpu20: "cpus = 20"
+      cpu50: "cpus = 50"
+      cpu100: "cpus = 100"
+      cpu200: "cpus = 200"
+      cpu500: "cpus = 500"
+      cpu1000: "cpus = 1000"
+    script:
+    - "includeConfig(\"nextflow_labels.config\")"
+  debug: false
+  container: "docker"
+build_info:
+  config: "src/workflows/spatial_domains/banksy_leiden/config.vsh.yaml"
+  runner: "nextflow"
+  engine: "native"
+  output: "target/nextflow/workflows/spatial_domains/banksy_leiden"
+  executable: "target/nextflow/workflows/spatial_domains/banksy_leiden/main.nf"
+  viash_version: "0.9.7"
+  git_commit: "ee53b0f13b1fe57e54445819b1a14dd80b9908cb"
+  git_remote: "https://github.com/openpipelines-bio/openpipeline_spatial"
+  dependencies:
+  - "target/nextflow/banksy/banksy"
+  - "target/dependencies/vsh/vsh/openpipeline/v5.0.0/nextflow/workflows/multiomics/neighbors_leiden_umap"
+package_config:
+  name: "openpipeline_spatial"
+  version: "build_main"
+  info:
+    test_resources:
+    - type: "s3"
+      path: "s3://openpipelines-bio/openpipeline_spatial/resources_test"
+      dest: "resources_test"
+  repositories:
+  - type: "vsh"
+    name: "openpipeline"
+    repo: "openpipeline"
+    tag: "v5.0.0"
+  viash_version: "0.9.7"
+  source: "src"
+  target: "target"
+  config_mods:
+  - ".resources += {path: '/src/workflows/utils/labels.config', dest: 'nextflow_labels.config'}\n\
+    .runners[.type == 'nextflow'].config.script := 'includeConfig(\"nextflow_labels.config\"\
+    )'"
+  organization: "openpipelines-bio"
+  links:
+    repository: "https://github.com/openpipelines-bio/openpipeline_spatial"
+    docker_registry: "ghcr.io"
