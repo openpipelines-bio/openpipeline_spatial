@@ -75,8 +75,7 @@
 * `convert/from_spaceranger_hd_to_spatialdata`: With `--mode bins`, no longer write the unannotated `cell_segmentations` table and shapes that `spatialdata-io` loads when cell segmentation files are present.
   Correct the `--output_type` description of the component and `workflows/ingestion/spaceranger_hd_mapping`, which applies only to `--mode bins` (PR #xxx).
 
-* `convert/from_h5mu_to_spatialdata`: Convert a categorical instance key column back to the type of its categories, so that SpatialData 0.9.0 can read the output.
-  Validate the table against the SpatialData object before writing so issues are detected (PR #124).
+* `convert/from_h5mu_to_spatialdata`: Convert a categorical instance key column back to the type of its categories, so that SpatialData 0.9.0 can read the output. Files written by earlier versions cannot be read with SpatialData 0.9.0 and will need to be converted again. The table is validated against the SpatialData object before writing so issues are detected (PR #124).
 
 # openpipeline_spatial 0.7.0
 
