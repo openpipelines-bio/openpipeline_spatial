@@ -58,7 +58,7 @@ argument_groups:
           all features are used.
 
   - name: "BANKSY"
-    description: Options for the BANKSY embedding. See `banksy/banksy` for details.
+    description: Options for the BANKSY embedding.
     arguments:
       - name: "--k_geom"
         type: integer
