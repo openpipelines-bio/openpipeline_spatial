@@ -46,6 +46,8 @@
 
 * `feature_annotation/visium_spatial_statistics`: Component to calculate tissue neighbourhood, local expression density, and position-based spatial statistics for Visium and Visium HD data (PR #79).
 
+* `cells2stats/cells2stats_analyze`: Component to process an Element Biosciences AVITI24 cytoprofiling run directory with `cells2stats analyze` (cells2stats 2.0.0). Adds `resources_test_scripts/aviti_cells2stats_run_tiny.sh` to generate a single-tile run directory as test resource.
+
 ## MINOR CHANGES
 
 * `neighbors/spatial_neighborhood_graph`: Add `--input_obs_library_key` argument to compute the spatial neighborhood graph per library for multi-sample input (PR #72).
