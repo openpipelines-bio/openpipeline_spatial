@@ -1,5 +1,4 @@
 library(anndataR)
-library(hdf5r)
 library(Seurat)
 
 rhdf5::h5disableFileLocking()
@@ -18,54 +17,21 @@ par <- list(
 )
 ### VIASH END
 
+# Reading a single modality from a MuData file via `group` requires
+# anndataR >= 1.4.0
+stopifnot(packageVersion("anndataR") >= "1.4.0")
 
-h5mu_to_h5ad <- function(h5mu_path, modality_name) {
-  tmp_path <- tempfile(fileext = ".h5ad")
-  mod_location <- paste("mod", modality_name, sep = "/")
-  h5src <- hdf5r::H5File$new(h5mu_path, "r")
-  h5dest <- hdf5r::H5File$new(tmp_path, "w")
-  # Copy over the child objects and the child attributes from root
-  children <- hdf5r::list.objects(h5src,
-    path = mod_location,
-    full.names = FALSE, recursive = FALSE
-  )
-  for (child in children) {
-    h5dest$obj_copy_from(
-      h5src, paste(mod_location, child, sep = "/"),
-      paste0("/", child)
-    )
-  }
-  # Also copy the root attributes
-  root_attrs <- hdf5r::h5attr_names(x = h5src)
-  for (attr in root_attrs) {
-    h5a <- h5src$attr_open(attr_name = attr)
-    robj <- h5a$read()
-    h5dest$create_attr_by_name(
-      attr_name = attr,
-      obj_name = ".",
-      robj = robj,
-      space = h5a$get_space(),
-      dtype = h5a$get_type()
-    )
-  }
-  # close_all() also closes lingering object handles, which otherwise keep the
-  # file locked and prevent rhdf5 (used by anndataR) from opening it.
-  h5src$close_all()
-  h5dest$close_all()
-
-  tmp_path
-}
-
-# Read in H5AD
-cat("Reading modality '", par$modality, "' from '", par$input, "'\n", sep = "")
-h5ad_path <- h5mu_to_h5ad(par$input, par$modality)
-
-# Convert to Seurat
-cat("Converting H5AD to Seurat object (assay: '", par$assay, "')\n", sep = "")
+# Read the modality directly from the MuData file as a Seurat object
+cat(
+  "Reading modality '", par$modality, "' from '", par$input,
+  "' as Seurat object (assay: '", par$assay, "')\n",
+  sep = ""
+)
 seurat_obj <- read_h5ad(
-  h5ad_path,
+  par$input,
   mode = "r",
   as = "Seurat",
+  group = paste0("mod/", par$modality),
   assay_name = par$assay,
   x_mapping = par$x_mapping
 )

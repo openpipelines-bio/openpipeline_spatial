@@ -6,13 +6,20 @@
 
 * `workflows/ingestion/spaceranger_hd_mapping`: Change the default of `--create_bam` from `false` to `true` to match other workflows and the Space Ranger recommendations. Set `--create_bam false` to keep the previous behaviour (PR #104).
 
-* Updated AnnData to 0.13.4, MuData to 0.4.1, SpatialData to 0.9.0, SpatialData-IO to 0.7.2, Scanpy to 1.12.5, anndataR to 1.2.3 and Pandas to 3 (PR #107, #110):
+* Updated AnnData to 0.13.4, MuData to 0.4.1, SpatialData to 0.9.0, SpatialData-IO to 0.7.2, Scanpy to 1.12.5, anndataR to >= 1.4.0 and Pandas to 3 (PR #107, #110, #118):
   - Modality `.obs`/`.var` columns are no longer synced to the global `.obs`/`.var` of the MuData object.
   - String columns that are not categorical are now written to H5MU as `nullable-string-array`. Readers based on older `anndata` (< 0.11) or `anndataR` (< 1.2.3) can not read these files.
   - `nichecompass/nichecompass`, `nichecompass/gene_program_mask`: switched the base image to `python:3.12-slim` and pinned `nichecompass` to `0.3.3`, patched for Pandas 3.
-  - `convert/from_h5mu_to_spatialexperiment`, `convert/from_h5mu_to_seurat_with_fov`: pinned `anndataR` to `1.2.3` through a shared `src/base/requirements/anndataR.yaml`, to support reading `nullable-string-array` columns.
+
+* Bumped OpenPipeline from `v4.1.0` to `v5.0.0`. See the [OpenPipeline changelog](https://github.com/openpipelines-bio/openpipeline/blob/v5.0.0/CHANGELOG.md) for all changes; the ones that affect this package are (PR #118):
+  - `workflows/multiomics/spatial_process_samples`: `--rna_scaling_zero_center` is now a regular `boolean` (default `true`) instead of a `boolean_false` flag. Pass `--rna_scaling_zero_center false` to omit centering.
+  - `workflows/multiomics/spatial_process_samples`, `workflows/qc/spatial_qc`: log1p-transformed versions of the QC metrics (`log1p_<col>`) are now added to `.obs` and `.var`.
+  - `workflows/spatial_domains/spatial_expression_leiden`, `workflows/spatial_domains/nichecompass_leiden`: `leidenalg` was bumped to `0.12.0`, so the cluster assignments differ from previous releases for the same `--leiden_resolution`.
+  - `workflows/spatial_domains/scvi_cellcharter`: scVI runs with `scvi-tools` `1.5.1` on a PyTorch `2.13.0` image with CUDA `13.2`, which requires a recent NVIDIA driver.
 
 ## NEW FUNCTIONALITY
+
+* `cpu_gpu_wrappers/feature_annotation/spatial_autocorr`: Wrapper that selects with `--device_type` (`cpu` or `gpu`, default `cpu`) between `feature_annotation/spatial_autocorr` (squidpy) and `squidpy/spatial_autocorr` from `openpipeline_rapids` (rapids-singlecell). Requires `openpipeline_rapids` v0.4.0 (PR #122).
 
 * `segmentation/cellpose_sam`: Component to segment cells or nuclei from a spatial image using Cellpose-SAM, Cellpose's SAM-based generalist segmentation model (PR #80, PR #102).
 
@@ -27,6 +34,10 @@
 * `cellcharter/cluster`: Cluster cells into spatial domains with CellCharter's Gaussian Mixture Model, either with a fixed number of clusters (`cellcharter.tl.Cluster`) or by selecting the number of clusters through a stability analysis (`cellcharter.tl.ClusterAutoK`), with optional GPU acceleration (PR #95, #109).
 
 * `workflows/spatial_domains/scvi_cellcharter`: Workflow to identify spatial domains with CellCharter, running scVI, the spatial neighborhood graph, CellCharter's neighborhood aggregation and CellCharter's clustering (PR #96).
+
+* `banksy/banksy`: Compute a spatially-aware embedding with BANKSY, which augments each cell's expression with that of its spatial neighbourhood, followed by PCA. Depending on `--lambda_param`, the embedding is suited to spatial domain identification or to refining cell typing (PR #83).
+
+* `workflows/spatial_domains/banksy_leiden`: Workflow to identify spatial domains or refine cell typing with BANKSY, running the BANKSY embedding followed by neighbour search, Leiden clustering and UMAP (PR #83).
 
 * `xeniumranger/xeniumranger_rename`: Component to change the region name and cassette name throughout all Xenium Onboard Analysis (XOA) output files via Xenium Ranger 4.0 (PR #82).
 
@@ -46,6 +57,8 @@
 
 * `feature_annotation/visium_spatial_statistics`: Component to calculate tissue neighbourhood, local expression density, and position-based spatial statistics for Visium and Visium HD data (PR #79).
 
+* `workflows/multiomics/spatial_process_samples`, `workflows/spatial_domains/nichecompass_leiden`: Add `--device_type` and `--managed_memory` arguments to run the steps that have both a CPU and a GPU implementation (e.g. normalization, PCA, neighbors, Leiden clustering and UMAP) with rapids-singlecell from `openpipeline_rapids`. Add `src/workflows/utils/gpu.config` to give GPU-labelled processes access to the host's NVIDIA devices (PR #118).
+
 ## MINOR CHANGES
 
 * `neighbors/spatial_neighborhood_graph`: Add `--input_obs_library_key` argument to compute the spatial neighborhood graph per library for multi-sample input (PR #72).
@@ -56,7 +69,13 @@
 
 * `dataflow/move_layer_spatialdata`: Reduce memory usage by copying the input store and rewriting only the table, instead of loading and writing the full SpatialData object (PR #103).
 
+* `dataflow/concatenate_spatialdata`: Add `--add_sample_tables` argument to control whether the main table of each input is added to the output (default `true`) (PR #117).
+
+* `dataflow/concatenate_spatialdata`: Add `--sample_names` argument to set the name of each input sample. If not set, the names come from the input file names (PR #117).
+
 * `neighbors/spatial_neighborhood_graph`: Add `--percentile` argument to prune edges longer than the given distance percentile (PR #93).
+
+* `convert/from_h5mu_to_spatialexperiment`, `convert/from_h5mu_to_seurat_with_fov`: Install `anndataR` (>= 1.4.0) from Bioconductor instead of pinning GitHub release `1.2.3`, and read the modality directly from the MuData file with the `group` argument of `anndataR::read_h5ad`, instead of first copying it to a temporary `.h5ad` file (PR #118, PR #120).
 
 ## BUG FIXES
 
@@ -74,6 +93,8 @@
 
 * `convert/from_spaceranger_hd_to_spatialdata`: With `--mode bins`, no longer write the unannotated `cell_segmentations` table and shapes that `spatialdata-io` loads when cell segmentation files are present.
   Correct the `--output_type` description of the component and `workflows/ingestion/spaceranger_hd_mapping`, which applies only to `--mode bins` (PR #xxx).
+
+* `convert/from_h5mu_to_spatialdata`: Convert a categorical instance key column back to the type of its categories, so that SpatialData 0.9.0 can read the output. Files written by earlier versions cannot be read with SpatialData 0.9.0 and will need to be converted again. The table is validated against the SpatialData object before writing so issues are detected (PR #124).
 
 # openpipeline_spatial 0.7.0
 
