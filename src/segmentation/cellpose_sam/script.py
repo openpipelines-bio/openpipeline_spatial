@@ -81,6 +81,21 @@ def global_normalization_bounds(
     return np.array(bounds, dtype=np.float32)
 
 
+## Validate parameters
+if par["normalize_percentile_low"] >= par["normalize_percentile_high"]:
+    raise ValueError(
+        "'--normalize_percentile_low' "
+        f"({par['normalize_percentile_low']}) must be lower than "
+        f"'--normalize_percentile_high' ({par['normalize_percentile_high']})."
+    )
+
+# Cellpose-SAM uses at most three input channels
+if par["channels"] and len(par["channels"]) > 3:
+    raise ValueError(
+        f"At most three channels can be selected with '--channels', "
+        f"got {len(par['channels'])}: {par['channels']}."
+    )
+
 ## Read data
 logger.info("Reading input data...")
 sdata = sd.read_zarr(par["input"])
@@ -93,12 +108,6 @@ if image_key not in sdata.images:
 image_element = sdata.images[image_key]
 transformations = get_transformation(image_element, get_all=True)
 
-if par["normalize_percentile_low"] >= par["normalize_percentile_high"]:
-    raise ValueError(
-        "'--normalize_percentile_low' "
-        f"({par['normalize_percentile_low']}) must be lower than "
-        f"'--normalize_percentile_high' ({par['normalize_percentile_high']})."
-    )
 # Multiscale images (DataTree) expose full-resolution pixel data under the
 # "scale0" node; single-scale images expose it directly via .data.
 if isinstance(image_element, DataTree):
@@ -110,12 +119,6 @@ if image_arr.ndim == 3:
     channel_axis = 0
     n_channels = image_arr.shape[channel_axis]
     if par["channels"]:
-        # Cellpose-SAM uses at most three input channels
-        if len(par["channels"]) > 3:
-            raise ValueError(
-                f"At most three channels can be selected with '--channels', "
-                f"got {len(par['channels'])}: {par['channels']}."
-            )
         invalid_channels = [c for c in par["channels"] if not 0 <= c < n_channels]
         if invalid_channels:
             raise ValueError(
