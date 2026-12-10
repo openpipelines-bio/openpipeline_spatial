@@ -2,6 +2,7 @@ viash_version: 0.9.7
 
 source: src
 target: target
+version: v1.0.0
 
 name: openpipeline_spatial
 organization: openpipelines-bio
