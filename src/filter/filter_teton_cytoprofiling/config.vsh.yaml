@@ -1,0 +1,177 @@
+name: filter_teton_cytoprofiling
+namespace: filter
+scope: public
+description: |
+  Flag cells of Element Biosciences AVITI24 (Teton) cytoprofiling data that do not pass the default
+  cell filters of Element's cytoprofiling package (https://github.com/Elembio/cytoprofiling),
+  as used in `cytoprofiling.filter_cells`.
+
+  The input is expected to be the output of `convert/from_cells2stats_to_h5mu`, run with
+  `--obsm_unassigned_targets` so that the unassigned counts are available.
+
+  The filters are applied one after the other, in this order. The thresholds of a filter are
+  calculated on the cells that pass the previous filters:
+
+  1. Area: per well, remove cells with an area outside the
+     `--min_area_percentile` - `--max_area_percentile` percentile range.
+  2. Assigned counts: per well and barcoding batch, calculate the number of assigned counts of each
+     cell (the sum of the counts of the barcoding targets of the batch, excluding the nonspecific
+     binding (`NSB*`) and decoy (`*_Decoy`) targets). Remove cells outside the
+     `--min_assigned_counts_percentile` - `--max_assigned_counts_percentile` percentile range of
+     the cells with assigned counts, in any of the batches. Cells without assigned counts are
+     removed as well.
+  3. Assigned rate: remove cells for which the fraction of assigned counts
+     (`assigned / (assigned + unassigned)`) is not above `--min_assigned_rate`, in any of the batches.
+  4. Nuclear area (optional): remove cells with a nuclear area below `--min_nuclear_area`.
+
+  The result is stored as a boolean column in .obs (True: keep the cell). Use `--do_subset` or
+  `filter/do_filter` to remove the cells.
+
+authors:
+  - __merge__: /src/authors/dries_schaumont.yaml
+    roles: [ author ]
+
+argument_groups:
+  - name: Inputs
+    arguments:
+      - name: --input
+        type: file
+        direction: input
+        required: true
+        description: Input H5MU file, as created by `convert/from_cells2stats_to_h5mu`.
+        example: input.h5mu
+      - name: --modality
+        type: string
+        default: rna
+        description: Modality holding the counts of the barcoding targets.
+      - name: --layer
+        type: string
+        description: |
+          Layer holding the raw counts of the barcoding targets. If not specified, .X is used.
+        example: counts
+      - name: --obs_well
+        type: string
+        default: Well
+        description: .obs column with the well of each cell.
+      - name: --obs_area
+        type: string
+        default: Area
+        description: .obs column with the area of each cell.
+      - name: --obs_nuclear_area
+        type: string
+        default: NuclearArea
+        description: |
+          .obs column with the nuclear area of each cell. Only used when `--min_nuclear_area` is specified.
+      - name: --var_target
+        type: string
+        default: target
+        description: .var column with the name of the barcoding target of each feature.
+      - name: --var_batch
+        type: string
+        default: batch
+        description: .var column with the barcoding batch of each feature.
+      - name: --obsm_unassigned
+        type: string
+        default: unassigned_targets
+        description: |
+          .obsm key holding the unassigned counts, with a column `Unassigned.{batch}` for each
+          barcoding batch. If the matrix is not a data frame, the column names are taken from
+          .uns, using the same key. Only used when `--min_assigned_rate` is above 0.
+
+  - name: Outputs
+    arguments:
+      - name: --output
+        type: file
+        direction: output
+        required: true
+        description: Output H5MU file.
+        example: output.h5mu
+      - name: --obs_name_filter
+        type: string
+        default: filter_teton_cytoprofiling
+        description: |
+          .obs column in which to store a boolean array indicating which cells pass the filters (True)
+          and should be kept.
+      - name: --do_subset
+        type: boolean_true
+        description: Remove the cells that do not pass the filters from the output.
+    __merge__: [., /src/base/h5_compression_argument.yaml]
+
+  - name: Filtering options
+    arguments:
+      - name: --min_area_percentile
+        type: double
+        default: 3
+        min: 0
+        max: 100
+        description: Per well, remove cells with an area below this percentile.
+      - name: --max_area_percentile
+        type: double
+        default: 97
+        min: 0
+        max: 100
+        description: Per well, remove cells with an area above this percentile.
+      - name: --min_assigned_counts_percentile
+        type: double
+        default: 3
+        min: 0
+        max: 100
+        description: |
+          Per well and barcoding batch, remove cells with a number of assigned counts below this percentile.
+      - name: --max_assigned_counts_percentile
+        type: double
+        default: 97
+        min: 0
+        max: 100
+        description: |
+          Per well and barcoding batch, remove cells with a number of assigned counts above this percentile.
+      - name: --min_assigned_rate
+        type: double
+        default: 0.5
+        min: 0
+        max: 1
+        description: |
+          Remove cells for which the fraction of assigned counts is not above this value, in any
+          of the barcoding batches. Set to 0 to only remove cells without assigned counts,
+          which does not require the unassigned counts.
+      - name: --min_nuclear_area
+        type: double
+        description: |
+          Remove cells with a nuclear area below this value. For example, use 1 to remove cells
+          without a segmented nucleus. If not specified, cells are not filtered on nuclear area.
+        example: 1
+
+resources:
+  - type: python_script
+    path: script.py
+  - path: /src/utils/setup_logger.py
+  - path: /src/utils/compress_h5mu.py
+
+test_resources:
+  - type: python_script
+    path: test.py
+  - path: /resources_test/aviti/teton_cells2stats_tiny
+
+engines:
+  - type: docker
+    image: python:3.13-slim
+    setup:
+      - type: apt
+        packages:
+          - procps
+      - type: python
+        __merge__: [/src/base/requirements/anndata_mudata.yaml, .]
+    test_setup:
+      - type: python
+        packages: [ pyarrow ]
+        # Reference implementation, only used to test that the same cells are kept.
+        # Not published on PyPI, so installed from the release tag on GitHub.
+        github:
+          - Elembio/cytoprofiling@v1.1.1_python#subdirectory=src/python
+    __merge__: [/src/base/requirements/python_test_setup.yaml, .]
+
+runners:
+  - type: executable
+  - type: nextflow
+    directives:
+      label: [lowmem, singlecpu]
