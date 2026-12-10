@@ -7,6 +7,7 @@ from xarray import DataTree
 from spatialdata.models import Labels2DModel
 from spatialdata.transformations import get_transformation
 from cellpose import models, transforms
+import torch
 from torch.cuda import is_available as cuda_is_available
 
 try:
@@ -45,7 +46,7 @@ par = {
     "output": "foo.zarr",
     "output_labels": "cellpose_sam_labels",
 }
-meta = {"resources_dir": "src/utils/"}
+meta = {"resources_dir": "src/utils/", "cpus": None}
 ## VIASH END
 
 sys.path.append(meta["resources_dir"])
@@ -147,6 +148,10 @@ if par["device_type"] == "gpu" and not use_gpu:
         "GPU requested via --device_type, but no GPU is available; falling back to CPU."
     )
 logger.info(f"GPU enabled? {use_gpu}")
+# By default torch uses one thread per host core, which oversubscribes the
+# CPUs when the component is limited to fewer cores than the host has.
+if meta["cpus"]:
+    torch.set_num_threads(meta["cpus"])
 
 ## Load model
 if par["pretrained_model_file"]:
