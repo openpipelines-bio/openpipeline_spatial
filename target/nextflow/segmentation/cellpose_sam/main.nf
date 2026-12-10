@@ -3567,7 +3567,7 @@ meta = [
     "engine" : "docker",
     "output" : "/home/runner/work/openpipeline_spatial/openpipeline_spatial/target/nextflow/segmentation/cellpose_sam",
     "viash_version" : "0.9.7",
-    "git_commit" : "e1acb35c55a1d19fbc66f56eef6002ab0f8a8b69",
+    "git_commit" : "ca16eb3d1f99cc4ac77e6458174b741743daf25e",
     "git_remote" : "https://github.com/openpipelines-bio/openpipeline_spatial"
   },
   "package_config" : {
@@ -3629,6 +3629,7 @@ from xarray import DataTree
 from spatialdata.models import Labels2DModel
 from spatialdata.transformations import get_transformation
 from cellpose import models, transforms
+import torch
 from torch.cuda import is_available as cuda_is_available
 
 try:
@@ -3723,6 +3724,21 @@ def global_normalization_bounds(
     return np.array(bounds, dtype=np.float32)
 
 
+## Validate parameters
+if par["normalize_percentile_low"] >= par["normalize_percentile_high"]:
+    raise ValueError(
+        "'--normalize_percentile_low' "
+        f"({par['normalize_percentile_low']}) must be lower than "
+        f"'--normalize_percentile_high' ({par['normalize_percentile_high']})."
+    )
+
+# Cellpose-SAM uses at most three input channels
+if par["channels"] and len(par["channels"]) > 3:
+    raise ValueError(
+        f"At most three channels can be selected with '--channels', "
+        f"got {len(par['channels'])}: {par['channels']}."
+    )
+
 ## Read data
 logger.info("Reading input data...")
 sdata = sd.read_zarr(par["input"])
@@ -3735,12 +3751,6 @@ if image_key not in sdata.images:
 image_element = sdata.images[image_key]
 transformations = get_transformation(image_element, get_all=True)
 
-if par["normalize_percentile_low"] >= par["normalize_percentile_high"]:
-    raise ValueError(
-        "'--normalize_percentile_low' "
-        f"({par['normalize_percentile_low']}) must be lower than "
-        f"'--normalize_percentile_high' ({par['normalize_percentile_high']})."
-    )
 # Multiscale images (DataTree) expose full-resolution pixel data under the
 # "scale0" node; single-scale images expose it directly via .data.
 if isinstance(image_element, DataTree):
@@ -3752,12 +3762,6 @@ if image_arr.ndim == 3:
     channel_axis = 0
     n_channels = image_arr.shape[channel_axis]
     if par["channels"]:
-        # Cellpose-SAM uses at most three input channels
-        if len(par["channels"]) > 3:
-            raise ValueError(
-                f"At most three channels can be selected with '--channels', "
-                f"got {len(par['channels'])}: {par['channels']}."
-            )
         invalid_channels = [c for c in par["channels"] if not 0 <= c < n_channels]
         if invalid_channels:
             raise ValueError(
@@ -3790,6 +3794,10 @@ if par["device_type"] == "gpu" and not use_gpu:
         "GPU requested via --device_type, but no GPU is available; falling back to CPU."
     )
 logger.info(f"GPU enabled? {use_gpu}")
+# By default torch uses one thread per host core, which oversubscribes the
+# CPUs when the component is limited to fewer cores than the host has.
+if meta["cpus"]:
+    torch.set_num_threads(meta["cpus"])
 
 ## Load model
 if par["pretrained_model_file"]:

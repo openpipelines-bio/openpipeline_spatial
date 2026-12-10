@@ -4,7 +4,7 @@ import sys
 import pytest
 import numpy as np
 import spatialdata as sd
-from cellpose.models import CellposeModel
+from cellpose.models import cache_model_path
 
 ## VIASH START
 meta = {
@@ -30,10 +30,16 @@ def pretrained_model_path():
     # "custom" pretrained model, rather than shipping a separate model file
     # as a test resource: it goes through the exact same file-based loading
     # path (`--pretrained_model_file`) that a real user-trained model would.
-    return CellposeModel(gpu=False, pretrained_model="cpsam_v2").pretrained_model
+    # `cache_model_path` returns the same path `CellposeModel` loads the
+    # weights from, without loading the model.
+    return cache_model_path("cpsam_v2")
 
 
-def test_default_execution(run_component, tmp_path):
+def test_default_execution_and_tiled_segmentation(run_component, tmp_path):
+    # The default run is also the untiled baseline for the tiled run.
+    # The test image is 732 x 742 pixels: the default tile size (4096)
+    # segments it in a single pass, a tile size of 384 splits it into 2 x 2
+    # tiles.
     output = tmp_path / "segmented.zarr"
 
     stdout = run_component(
@@ -49,6 +55,7 @@ def test_default_execution(run_component, tmp_path):
     assert "only the first three are used" in stdout, (
         "Expected a warning that only the first three channels are used."
     )
+    assert "on 1 tile(s)" in stdout
 
     assert output.is_dir(), "Output Zarr store was not created."
     sdata = sd.read_zarr(output)
@@ -66,80 +73,41 @@ def test_default_execution(run_component, tmp_path):
     assert labels_arr.dtype.kind in ("u", "i"), (
         "Labels should be stored as an integer array."
     )
-    n_objects = len(np.unique(labels_arr)) - 1
-    assert n_objects > 0, (
+    n_objects_untiled = len(np.unique(labels_arr)) - 1
+    assert n_objects_untiled > 0, (
         "Expected at least one segmented object with the default settings "
         "(the default normalization percentiles matter here: Cellpose's own "
         "default of [1, 99] detects 0 objects on this mostly-background "
         "fluorescence image)."
     )
 
-
-def test_tiled_segmentation_matches_untiled(run_component, tmp_path):
-    # The test image is 732 x 742 pixels: the default tile size (4096)
-    # segments it in a single pass, a tile size of 384 splits it into 2 x 2
-    # tiles.
-    n_objects = {}
-    for mode, tile_size, expected_n_tiles in [
-        ("untiled", "4096", 1),
-        ("tiled", "384", 4),
-    ]:
-        output = tmp_path / f"segmented_{mode}.zarr"
-        stdout = run_component(
-            [
-                "--input",
-                input_file,
-                "--output",
-                str(output),
-                "--tile_size",
-                tile_size,
-            ]
-        ).decode("utf-8")
-        assert f"on {expected_n_tiles} tile(s)" in stdout
-
-        sdata = sd.read_zarr(output)
-        labels_arr = np.asarray(sdata.labels["cellpose_sam_labels"].data)
-        image_arr = _get_image_array(sdata.images["morphology_focus"])
-        assert labels_arr.shape == image_arr.shape[-2:], (
-            "Labels shape should match the (y, x) shape of the input image."
-        )
-        n_objects[mode] = len(np.unique(labels_arr)) - 1
-
-    assert n_objects["untiled"] > 0
-    # Tiling may change the result slightly (cells on tile borders,
-    # whole-image instead of per-image normalization), but cells should be
-    # neither lost nor counted twice.
-    assert n_objects["tiled"] == pytest.approx(n_objects["untiled"], rel=0.05), (
-        f"Tiled segmentation found {n_objects['tiled']} objects, untiled "
-        f"segmentation found {n_objects['untiled']}."
-    )
-
-
-def test_custom_output_labels_and_channels(run_component, tmp_path):
-    # Combined into a single run (rather than separate tests per option) to
-    # avoid paying for Cellpose-SAM's (comparatively heavy, transformer-based)
-    # inference more than once per behavior under test.
-    output = tmp_path / "segmented_custom.zarr"
-
-    run_component(
+    output_tiled = tmp_path / "segmented_tiled.zarr"
+    stdout = run_component(
         [
             "--input",
             input_file,
             "--output",
-            str(output),
-            "--output_labels",
-            "nuclei_masks",
-            "--channels",
-            "0",
+            str(output_tiled),
+            "--tile_size",
+            "384",
         ]
-    )
+    ).decode("utf-8")
+    assert "on 4 tile(s)" in stdout
 
-    sdata = sd.read_zarr(output)
-    assert "nuclei_masks" in sdata.labels, (
-        "Expected custom output labels key to be present."
+    sdata = sd.read_zarr(output_tiled)
+    labels_arr = np.asarray(sdata.labels["cellpose_sam_labels"].data)
+    image_arr = _get_image_array(sdata.images["morphology_focus"])
+    assert labels_arr.shape == image_arr.shape[-2:], (
+        "Labels shape should match the (y, x) shape of the input image."
     )
-    assert "cellpose_sam_labels" not in sdata.labels, (
-        "Default labels key should not be present when a custom key is used."
+    n_objects_tiled = len(np.unique(labels_arr)) - 1
+
+    # Tiling may change the result slightly (cells on tile borders,
+    # whole-image instead of per-image normalization), but cells should be
+    # neither lost nor counted twice.
+    assert n_objects_tiled == pytest.approx(n_objects_untiled, rel=0.05), (
+        f"Tiled segmentation found {n_objects_tiled} objects, untiled "
+        f"segmentation found {n_objects_untiled}."
     )
 
 
@@ -239,8 +207,8 @@ def test_pretrained_model_file_takes_precedence_over_pretrained_model_name(
     run_component, tmp_path, pretrained_model_path
 ):
     # Also covers plain `--pretrained_model_file` usage (custom pretrained
-    # model loading + successful segmentation): combined with the precedence
-    # check into a single run to avoid paying for a second inference pass.
+    # model loading + successful segmentation), `--output_labels` and
+    # `--channels`.
     output = tmp_path / "segmented_precedence.zarr"
 
     stdout = run_component(
@@ -256,6 +224,10 @@ def test_pretrained_model_file_takes_precedence_over_pretrained_model_name(
             # be visible in the logs.
             "--pretrained_model_name",
             "cpsam",
+            "--output_labels",
+            "nuclei_masks",
+            "--channels",
+            "0",
         ]
     ).decode("utf-8")
 
@@ -270,9 +242,14 @@ def test_pretrained_model_file_takes_precedence_over_pretrained_model_name(
 
     assert output.is_dir(), "Output Zarr store was not created."
     sdata = sd.read_zarr(output)
-    assert "cellpose_sam_labels" in sdata.labels
+    assert "nuclei_masks" in sdata.labels, (
+        "Expected custom output labels key to be present."
+    )
+    assert "cellpose_sam_labels" not in sdata.labels, (
+        "Default labels key should not be present when a custom key is used."
+    )
 
-    labels_arr = np.asarray(sdata.labels["cellpose_sam_labels"].data)
+    labels_arr = np.asarray(sdata.labels["nuclei_masks"].data)
     n_objects = len(np.unique(labels_arr)) - 1
     assert n_objects > 0, (
         "Expected at least one segmented object using the custom pretrained model."
@@ -303,4 +280,6 @@ def test_fail_invalid_pretrained_model_file(run_component, tmp_path):
 
 
 if __name__ == "__main__":
-    sys.exit(pytest.main([__file__]))
+    sys.exit(
+        pytest.main([__file__, "-v", "--durations=0", "-o", "faulthandler_timeout=600"])
+    )

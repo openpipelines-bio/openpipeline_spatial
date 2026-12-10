@@ -3238,7 +3238,7 @@ meta = [
     "engine" : "docker",
     "output" : "/home/runner/work/openpipeline_spatial/openpipeline_spatial/target/_test/nextflow/test_workflows/ingestion/spaceranger_mapping_test",
     "viash_version" : "0.9.7",
-    "git_commit" : "e1acb35c55a1d19fbc66f56eef6002ab0f8a8b69",
+    "git_commit" : "ca16eb3d1f99cc4ac77e6458174b741743daf25e",
     "git_remote" : "https://github.com/openpipelines-bio/openpipeline_spatial"
   },
   "package_config" : {

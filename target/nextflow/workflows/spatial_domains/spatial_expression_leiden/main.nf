@@ -3454,7 +3454,7 @@ meta = [
     "engine" : "native",
     "output" : "/home/runner/work/openpipeline_spatial/openpipeline_spatial/target/nextflow/workflows/spatial_domains/spatial_expression_leiden",
     "viash_version" : "0.9.7",
-    "git_commit" : "e1acb35c55a1d19fbc66f56eef6002ab0f8a8b69",
+    "git_commit" : "ca16eb3d1f99cc4ac77e6458174b741743daf25e",
     "git_remote" : "https://github.com/openpipelines-bio/openpipeline_spatial"
   },
   "package_config" : {
