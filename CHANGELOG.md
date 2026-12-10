@@ -6,11 +6,10 @@
 
 * `workflows/ingestion/spaceranger_hd_mapping`: Change the default of `--create_bam` from `false` to `true` to match other workflows and the Space Ranger recommendations. Set `--create_bam false` to keep the previous behaviour (PR #104).
 
-* Updated AnnData to 0.13.4, MuData to 0.4.1, SpatialData to 0.9.0, SpatialData-IO to 0.7.2, Scanpy to 1.12.5, anndataR to 1.2.3 and Pandas to 3 (PR #107, #110):
+* Updated AnnData to 0.13.4, MuData to 0.4.1, SpatialData to 0.9.0, SpatialData-IO to 0.7.2, Scanpy to 1.12.5, anndataR to >= 1.4.0 and Pandas to 3 (PR #107, #110, #118):
   - Modality `.obs`/`.var` columns are no longer synced to the global `.obs`/`.var` of the MuData object.
   - String columns that are not categorical are now written to H5MU as `nullable-string-array`. Readers based on older `anndata` (< 0.11) or `anndataR` (< 1.2.3) can not read these files.
   - `nichecompass/nichecompass`, `nichecompass/gene_program_mask`: switched the base image to `python:3.12-slim` and pinned `nichecompass` to `0.3.3`, patched for Pandas 3.
-  - `convert/from_h5mu_to_spatialexperiment`, `convert/from_h5mu_to_seurat_with_fov`: pinned `anndataR` to `1.2.3` through a shared `src/base/requirements/anndataR.yaml`, to support reading `nullable-string-array` columns.
 
 * Bumped OpenPipeline from `v4.1.0` to `v5.0.0`. See the [OpenPipeline changelog](https://github.com/openpipelines-bio/openpipeline/blob/v5.0.0/CHANGELOG.md) for all changes; the ones that affect this package are (PR #118):
   - `workflows/multiomics/spatial_process_samples`: `--rna_scaling_zero_center` is now a regular `boolean` (default `true`) instead of a `boolean_false` flag. Pass `--rna_scaling_zero_center false` to omit centering.
@@ -76,7 +75,7 @@
 
 * `neighbors/spatial_neighborhood_graph`: Add `--percentile` argument to prune edges longer than the given distance percentile (PR #93).
 
-* `convert/from_h5mu_to_spatialexperiment`, `convert/from_h5mu_to_seurat_with_fov`: Install `anndataR` from Bioconductor instead of pinning GitHub release `1.2.3`, as in OpenPipeline. The modality extracted from the input H5MU now gets the attributes of the modality group as root attributes, as `anndataR` 1.4.0 refuses to read a file with MuData root attributes as AnnData (PR #118).
+* `convert/from_h5mu_to_spatialexperiment`, `convert/from_h5mu_to_seurat_with_fov`: Install `anndataR` (>= 1.4.0) from Bioconductor instead of pinning GitHub release `1.2.3`, and read the modality directly from the MuData file with the `group` argument of `anndataR::read_h5ad`, instead of first copying it to a temporary `.h5ad` file (PR #118, PR #120).
 
 ## BUG FIXES
 
@@ -94,6 +93,8 @@
 
 * `convert/from_spaceranger_hd_to_spatialdata`: With `--mode bins`, no longer write the unannotated `cell_segmentations` table and shapes that `spatialdata-io` loads when cell segmentation files are present.
   Correct the `--output_type` description of the component and `workflows/ingestion/spaceranger_hd_mapping`, which applies only to `--mode bins` (PR #xxx).
+
+* `convert/from_h5mu_to_spatialdata`: Convert a categorical instance key column back to the type of its categories, so that SpatialData 0.9.0 can read the output. Files written by earlier versions cannot be read with SpatialData 0.9.0 and will need to be converted again. The table is validated against the SpatialData object before writing so issues are detected (PR #124).
 
 # openpipeline_spatial 0.7.0
 

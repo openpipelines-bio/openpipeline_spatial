@@ -3443,7 +3443,7 @@ meta = [
     "engine" : "docker",
     "output" : "/home/runner/work/openpipeline_spatial/openpipeline_spatial/target/nextflow/convert/from_xenium_to_spatialdata",
     "viash_version" : "0.9.7",
-    "git_commit" : "ca16eb3d1f99cc4ac77e6458174b741743daf25e",
+    "git_commit" : "4fb97d7044206b36e61cdcd63d224340cdf39dc9",
     "git_remote" : "https://github.com/openpipelines-bio/openpipeline_spatial"
   },
   "package_config" : {

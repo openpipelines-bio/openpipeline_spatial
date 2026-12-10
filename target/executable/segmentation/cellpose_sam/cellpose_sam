@@ -481,9 +481,9 @@ chmod -R a+rwX /opt/cellpose_models
 
 LABEL org.opencontainers.image.authors="Mirte De Temmerman"
 LABEL org.opencontainers.image.description="Companion container for running component segmentation cellpose_sam"
-LABEL org.opencontainers.image.created="2026-12-10T09:01:12Z"
+LABEL org.opencontainers.image.created="2026-12-10T09:06:26Z"
 LABEL org.opencontainers.image.source="https://github.com/openpipelines-bio/openpipeline_spatial"
-LABEL org.opencontainers.image.revision="ca16eb3d1f99cc4ac77e6458174b741743daf25e"
+LABEL org.opencontainers.image.revision="4fb97d7044206b36e61cdcd63d224340cdf39dc9"
 LABEL org.opencontainers.image.version="build_main"
 
 VIASHDOCKER

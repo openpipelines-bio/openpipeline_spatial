@@ -1,10 +1,14 @@
 import os
 import sys
 
+import anndata as ad
+import geopandas as gpd
 import mudata as mu
 import numpy as np
+import pandas as pd
 import pytest
 import spatialdata as sd
+from shapely.geometry import Point
 
 
 def test_simple_execution(run_component, tmp_path):
@@ -211,6 +215,108 @@ def test_table_names(run_component, tmp_path):
     sdata = sd.read_zarr(output)
     # The input table is kept because the output table has a different name
     assert set(sdata.tables.keys()) == {"cells", "processed"}
+
+
+def test_categorical_instance_key_labels(run_component, tmp_path):
+    """Test that a categorical instance key annotating labels keeps its integer dtype."""
+    input_original = meta["resources_dir"] + "/xenium_tiny.h5mu"
+    input_spatialdata = meta["resources_dir"] + "/xenium_tiny.zarr"
+    output = tmp_path / "output_categorical.zarr"
+
+    # Make the instance key column categorical, as after concatenate_h5mu
+    mdata = mu.read_h5mu(input_original)
+    mod = mdata.mod["rna"]
+    instance_key = mod.uns["spatialdata_attrs"]["instance_key"]
+    original_dtype = mod.obs[instance_key].dtype
+    mod.obs[instance_key] = mod.obs[instance_key].astype("category")
+
+    input_modified = tmp_path / "modified_categorical.h5mu"
+    mdata.write_h5mu(str(input_modified))
+
+    run_component(
+        [
+            "--input",
+            str(input_modified),
+            "--input_spatialdata",
+            input_spatialdata,
+            "--output",
+            str(output),
+        ]
+    )
+    assert os.path.exists(output), "output zarr was not created"
+
+    sdata = sd.read_zarr(output)
+    instance_dtype = sdata["table"].obs[instance_key].dtype
+
+    assert instance_dtype == original_dtype, (
+        f"The instance key column in the SpatialData table has dtype {instance_dtype}, "
+        f"expected {original_dtype}."
+    )
+
+
+def test_categorical_instance_key_shapes(run_component, tmp_path):
+    """Test that a categorical instance key annotating shapes gives output that can be read."""
+    cell_ids = ["cell_1", "cell_2", "cell_3"]
+
+    def make_table(instance_ids):
+        table = ad.AnnData(
+            X=np.ones((3, 2)),
+            obs=pd.DataFrame(
+                {
+                    "cell_id": instance_ids,
+                    "region": pd.Categorical(["cell_circles"] * 3),
+                },
+                index=cell_ids,
+            ),
+        )
+        return sd.models.TableModel.parse(
+            table,
+            region="cell_circles",
+            region_key="region",
+            instance_key="cell_id",
+        )
+
+    # Existing SpatialData with shapes indexed by string ids
+    shapes = sd.models.ShapesModel.parse(
+        gpd.GeoDataFrame(
+            {"radius": [1.0, 1.0, 1.0]},
+            geometry=[Point(0, 0), Point(1, 1), Point(2, 2)],
+            index=pd.Index(cell_ids),
+        )
+    )
+    sdata_existing = sd.SpatialData(
+        shapes={"cell_circles": shapes},
+        tables={"table": make_table(cell_ids)},
+    )
+    input_spatialdata = tmp_path / "input_shapes.zarr"
+    sdata_existing.write(input_spatialdata)
+
+    # Input modality with a categorical instance key, as after concatenate_h5mu
+    mdata = mu.MuData({"rna": make_table(pd.Categorical(cell_ids))})
+    input_h5mu = tmp_path / "input_shapes.h5mu"
+    mdata.write_h5mu(str(input_h5mu))
+
+    output = tmp_path / "output_shapes.zarr"
+    run_component(
+        [
+            "--input",
+            str(input_h5mu),
+            "--input_spatialdata",
+            str(input_spatialdata),
+            "--output",
+            str(output),
+        ]
+    )
+    assert os.path.exists(output), "output zarr was not created"
+
+    # SpatialData validates the instance key dtype when reading
+    sdata = sd.read_zarr(output)
+    instance_dtype = sdata["table"].obs["cell_id"].dtype
+
+    assert pd.api.types.is_string_dtype(instance_dtype), (
+        f"The instance key column in the SpatialData table has dtype {instance_dtype}, "
+        "expected a string dtype."
+    )
 
 
 if __name__ == "__main__":
