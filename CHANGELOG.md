@@ -56,7 +56,7 @@
 
 * `workflows/multiomics/spatial_process_samples`, `workflows/spatial_domains/nichecompass_leiden`: Add `--device_type` and `--managed_memory` arguments to run the steps that have both a CPU and a GPU implementation (e.g. normalization, PCA, neighbors, Leiden clustering and UMAP) with rapids-singlecell from `openpipeline_rapids`. Add `src/workflows/utils/gpu.config` to give GPU-labelled processes access to the host's NVIDIA devices (PR #118).
 
-* `convert/from_cells2stats_to_h5mu`: Support cells2stats 2.0.0 (PR #xxx):
+* `convert/from_cells2stats_to_h5mu`: Support cells2stats 2.0.0 (PR #131):
   - Read the output directory of an offline `cells2stats analyze` run (`RawCellStats.parquet` and `Panel.json` at the top level), next to the on-instrument output in `Cytoprofiling/Instrument/` of the run directory. `Panel.json` is taken from the directory of `RawCellStats.parquet` or the closest parent directory that contains it.
   - Store the cell assignments of specialized targeted target sites (`MostAbundantTarget`, `MostAbundantTargetCount`, `TotalCount`, `Confidence`, `Gene` and `ControlType`, as `{field}.{target_site}.{batch}`) in `.obs`. The `"NA"` that cells2stats writes in the `MostAbundantTarget`, `Gene` and `ControlType` columns when there is no value (e.g. for cells without guide reads, or guides that are not a control) is stored as NA. `"Undetermined"` (cells without guide reads) is kept.
   - Store the position in the well (`WellX`, `WellY`, `WellXum`, `WellYum`) in `.obsm['{obsm_coordinates}_well']` and `.obsm['{obsm_coordinates}_well_um']`.
@@ -81,9 +81,9 @@
 
 * `convert/from_h5mu_to_spatialexperiment`, `convert/from_h5mu_to_seurat_with_fov`: Install `anndataR` from Bioconductor instead of pinning GitHub release `1.2.3`, as in OpenPipeline. The modality extracted from the input H5MU now gets the attributes of the modality group as root attributes, as `anndataR` 1.4.0 refuses to read a file with MuData root attributes as AnnData (PR #118).
 
-* `convert/from_cells2stats_to_h5mu`: Store the `TargetType`, `ControlType`, `Barcode` and `ProbeConcentration` of each barcoding target in `Panel.json` in `.var` as `target_type`, `control_type`, `barcode` and `probe_concentration`. Targets that are not a control have NA as `control_type` (PR #xxx).
+* `convert/from_cells2stats_to_h5mu`: Store the `TargetType`, `ControlType`, `Barcode` and `ProbeConcentration` of each barcoding target in `Panel.json` in `.var` as `target_type`, `control_type`, `barcode` and `probe_concentration`. Targets that are not a control have NA as `control_type` (PR #131).
 
-* `convert/from_cells2stats_to_h5mu`: Match the columns of `RawCellStats.parquet` exactly against the target names and batches in `Panel.json` instead of by prefix. Columns that can not be categorized are logged as a warning instead of failing the conversion. The `.obs` columns now follow the column order of `RawCellStats.parquet` (PR #xxx).
+* `convert/from_cells2stats_to_h5mu`: Match the columns of `RawCellStats.parquet` exactly against the target names and batches in `Panel.json` instead of by prefix. Columns that can not be categorized are logged as a warning instead of failing the conversion. The `.obs` columns now follow the column order of `RawCellStats.parquet` (PR #131).
 
 ## BUG FIXES
 
@@ -102,7 +102,7 @@
 * `convert/from_spaceranger_hd_to_spatialdata`: With `--mode bins`, no longer write the unannotated `cell_segmentations` table and shapes that `spatialdata-io` loads when cell segmentation files are present.
   Correct the `--output_type` description of the component and `workflows/ingestion/spaceranger_hd_mapping`, which applies only to `--mode bins` (PR #xxx).
 
-* `convert/from_cells2stats_to_h5mu`: Remove the `Cell` index name from the DataFrames in `.obsm` (PR #xxx).
+* `convert/from_cells2stats_to_h5mu`: Remove the `Cell` index name from the DataFrames in `.obsm` (PR #131).
 
 # openpipeline_spatial 0.7.0
 
