@@ -67,9 +67,30 @@ done
 echo "> Tiny AVITI run directory created at $OUT"
 du -sh "$OUT"
 
-aws s3 sync \
-  --profile di \
-  "$OUT" \
-  "s3://openpipelines-bio/openpipeline_spatial/resources_test/aviti/$ID" \
-  --delete \
-  --dryrun
+# Run cells2stats on the tiny run directory and keep the files that are needed
+# to convert the output to H5MU (convert/from_cells2stats_to_h5mu)
+OUTPUT_ID="cells2stats_output_tiny"
+OUTPUT_OUT="$DIR/$OUTPUT_ID"
+
+echo "> Running cells2stats analyze on $OUT"
+# Use the JSON target cell assignment manifest: unlike the CSV manifest, which
+# cells2stats uses by default, it contains the ControlType of the guides
+viash run "$REPO_ROOT/src/cells2stats/cells2stats_analyze/config.vsh.yaml" -- \
+  --run_directory "$OUT" \
+  --tca_manifest "$OUT/TargetCellAssignmentManifest.json" \
+  --output "$TMPDIR/cells2stats_output" \
+  --tile "$TILE"
+
+rm -rf "$OUTPUT_OUT"
+mkdir -p "$OUTPUT_OUT"
+cp "$TMPDIR/cells2stats_output/RawCellStats.parquet" "$TMPDIR/cells2stats_output/Panel.json" "$OUTPUT_OUT/"
+echo "> Tiny cells2stats output created at $OUTPUT_OUT"
+
+for id in "$ID" "$OUTPUT_ID"; do
+  aws s3 sync \
+    --profile di \
+    "$DIR/$id" \
+    "s3://openpipelines-bio/openpipeline_spatial/resources_test/aviti/$id" \
+    --delete \
+    --dryrun
+done

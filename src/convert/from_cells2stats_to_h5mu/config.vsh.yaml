@@ -6,14 +6,23 @@ description: |
   
   This component processes cells2stats count matrices to create a standardized H5MU file for downstream analysis.
   
+  Supports both the output that the AVITI24 writes to the run directory during the run
+  (`Cytoprofiling/Instrument/`) and the output of an offline `cells2stats analyze` run.
+  Both are produced by cells2stats and contain the same files; the columns of
+  `RawCellStats.parquet` depend on the cells2stats version, not on where it was run.
+  The columns added in cells2stats 2.0 are supported.
+
   The component reads:
-  - Parquet file containing the count matrix and metadata
-  - Panel.json with target and batch information
-  
+  - `RawCellStats.parquet` containing the count matrix and metadata
+  - `Panel.json` with target and batch information
+
   And outputs an H5MU file with:
   - Count data as the main .X matrix
+  - Cell metadata and specialized targeted cell assignments (e.g. `Gene.{target_site}.{batch}`) in obs
   - Spatial coordinates in obsm
-  - Cell Paint intensities in obsm (optional)
+  - Cell Paint intensities (whole cell, nuclear, cytoplasmic) in obsm (optional)
+  - Cell Paint threshold metrics in obsm (optional)
+  - Background intensities in obsm (optional)
   - Nuclear count data as a layer (optional)
   - CellProfiler morphology metrics in obsm (optional)
   - Unassigned targets in obsm (optional)
@@ -30,8 +39,16 @@ argument_groups:
         direction: input
         required: true
         description: |
-          Path to the cells2stats output bundle. 
-          Expected folder structure (showing required files only):
+          Path to the cells2stats output directory, or a ZIP archive of it.
+          Exactly one `RawCellStats.parquet` must be present. `Panel.json` is taken from the
+          directory of `RawCellStats.parquet` or the closest parent directory that contains it.
+          Supported folder structures (showing required files only):
+
+          Offline `cells2stats analyze` output directory (`--output`):
+          ├── RawCellStats.parquet
+          └── Panel.json
+
+          On-instrument output, written by the AVITI24 to the run directory:
           ├── Cytoprofiling/
           │   └── Instrument/
           │       └── RawCellStats.parquet
@@ -57,8 +74,11 @@ argument_groups:
       - name: --obsm_coordinates
         type: string
         description: |
-          Key name to store the spatial coordinates (in pixels) in obsm.
-          If present, spatial coordinates in micrometers will be stored under {obsm_coordinates}_um.
+          Key name to store the spatial coordinates in the tile (in pixels) in obsm.
+          If present, the following coordinates are stored as well:
+          - `{obsm_coordinates}_um`: coordinates in the tile, in micrometers
+          - `{obsm_coordinates}_well`: coordinates in the well, in pixels (cells2stats 2.x)
+          - `{obsm_coordinates}_well_um`: coordinates in the well, in micrometers (cells2stats 2.x)
           The column names will be stored in uns.
         default: spatial
       - name: --layer_nuclear_counts
@@ -81,6 +101,30 @@ argument_groups:
           If provided, Nuclear Cell Paint target intensity data will be stored as a separate matrix in the obsm field.
           The column names will be stored in uns.
         example: cell_paint_nuclear
+      - name: --obsm_cell_paint_cytoplasmic
+        type: string
+        description: |
+          Key name for storing Cytoplasmic Cell Paint target intensities (`{target}_Cytoplasmic.{batch}`, cells2stats 2.x) in obsm.
+          If provided, Cytoplasmic Cell Paint target intensity data will be stored as a separate matrix in the obsm field.
+          The column names will be stored in uns.
+        example: cell_paint_cytoplasmic
+      - name: --obsm_cell_paint_threshold_metrics
+        type: string
+        description: |
+          Key name for storing Cell Paint target threshold metrics (cells2stats 2.x) in obsm:
+          `{target}_FractionAboveThreshold`, `{target}_MeanIntensityOfFractionAboveThreshold`
+          (both for the whole cell and with a `_Nuclear` or `_Cytoplasmic` suffix) and `{target}_NuclearRatio`.
+          If provided, the threshold metrics will be stored as a separate matrix in the obsm field.
+          The column names will be stored in uns.
+        example: cell_paint_threshold_metrics
+      - name: --obsm_background
+        type: string
+        description: |
+          Key name for storing the per-batch (`Bkg_RED`, `Bkg_GRN`) and per-target (`Bkg_{target}`)
+          background intensities and their metrics (cells2stats 2.x) in obsm.
+          If provided, the background intensities will be stored as a separate matrix in the obsm field.
+          The column names will be stored in uns.
+        example: background
       - name: --obsm_cell_profiler
         type: string
         description: |
@@ -94,7 +138,7 @@ argument_groups:
           Key name for storing any unassigned target data in obsm.
           If provided, unassigned target data will be stored as a separate matrix in the obsm field.
           The column names will be stored in uns.
-        example: cell_profiler
+        example: unassigned_targets
 
 resources:
   - type: python_script
@@ -105,7 +149,8 @@ resources:
 test_resources:
   - type: python_script
     path: test.py
-  - path: /resources_test/aviti/
+  - path: /resources_test/aviti/teton_cells2stats_tiny
+  - path: /resources_test/aviti/cells2stats_output_tiny
 
 engines:
   - type: docker
