@@ -3350,7 +3350,7 @@ meta = [
     "engine" : "docker|native",
     "output" : "/home/runner/work/openpipeline_spatial/openpipeline_spatial/target/nextflow/feature_annotation/xenium_spatial_statistics",
     "viash_version" : "0.9.7",
-    "git_commit" : "4fb97d7044206b36e61cdcd63d224340cdf39dc9",
+    "git_commit" : "08a599812b8674f42a1d997490c7a4d56ddd686b",
     "git_remote" : "https://github.com/openpipelines-bio/openpipeline_spatial"
   },
   "package_config" : {

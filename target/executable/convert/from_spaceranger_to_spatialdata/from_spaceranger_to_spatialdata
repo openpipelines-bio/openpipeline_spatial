@@ -457,9 +457,9 @@ RUN pip install --upgrade pip && \
 
 LABEL org.opencontainers.image.authors="Luke Zappia"
 LABEL org.opencontainers.image.description="Companion container for running component convert from_spaceranger_to_spatialdata"
-LABEL org.opencontainers.image.created="2026-12-10T09:06:24Z"
+LABEL org.opencontainers.image.created="2026-12-10T10:35:41Z"
 LABEL org.opencontainers.image.source="https://github.com/openpipelines-bio/openpipeline_spatial"
-LABEL org.opencontainers.image.revision="4fb97d7044206b36e61cdcd63d224340cdf39dc9"
+LABEL org.opencontainers.image.revision="08a599812b8674f42a1d997490c7a4d56ddd686b"
 LABEL org.opencontainers.image.version="build_main"
 
 VIASHDOCKER
