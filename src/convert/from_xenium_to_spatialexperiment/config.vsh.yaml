@@ -64,6 +64,7 @@ engines:
         packages: 
           - libhdf5-dev
           - libgeos-dev
+          - libxml2-dev
       - type: docker
         env: ["LIBARROW_MINIMAL=false"]
       - type: r

@@ -465,9 +465,9 @@ RUN pip install --no-cache-dir nichecompass==0.3.3 && \
 patch -p2 -d "$(python -c 'import site; print(site.getsitepackages()[0])')" < /opt/nichecompass.patch
 LABEL org.opencontainers.image.authors="Dorien Roosen, Jakub Majercik"
 LABEL org.opencontainers.image.description="Companion container for running component nichecompass gene_program_mask"
-LABEL org.opencontainers.image.created="2026-12-09T15:38:51Z"
+LABEL org.opencontainers.image.created="2026-12-10T08:39:47Z"
 LABEL org.opencontainers.image.source="https://github.com/openpipelines-bio/openpipeline_spatial"
-LABEL org.opencontainers.image.revision="67b6879c2ec87e6e54b0919754b77a78092670bb"
+LABEL org.opencontainers.image.revision="e1acb35c55a1d19fbc66f56eef6002ab0f8a8b69"
 LABEL org.opencontainers.image.version="build_main"
 
 VIASHDOCKER

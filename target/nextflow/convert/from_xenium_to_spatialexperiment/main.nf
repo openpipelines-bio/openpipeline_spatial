@@ -3284,7 +3284,8 @@ meta = [
           "type" : "apt",
           "packages" : [
             "libhdf5-dev",
-            "libgeos-dev"
+            "libgeos-dev",
+            "libxml2-dev"
           ],
           "interactive" : false
         },
@@ -3329,7 +3330,7 @@ meta = [
     "engine" : "docker",
     "output" : "/home/runner/work/openpipeline_spatial/openpipeline_spatial/target/nextflow/convert/from_xenium_to_spatialexperiment",
     "viash_version" : "0.9.7",
-    "git_commit" : "67b6879c2ec87e6e54b0919754b77a78092670bb",
+    "git_commit" : "e1acb35c55a1d19fbc66f56eef6002ab0f8a8b69",
     "git_remote" : "https://github.com/openpipelines-bio/openpipeline_spatial"
   },
   "package_config" : {
