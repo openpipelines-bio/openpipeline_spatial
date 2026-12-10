@@ -58,6 +58,8 @@
 
 * `feature_annotation/visium_spatial_statistics`: Component to calculate tissue neighbourhood, local expression density, and position-based spatial statistics for Visium and Visium HD data (PR #79).
 
+* `cells2stats/cells2stats_analyze`: Component to process an Element Biosciences AVITI24 cytoprofiling run directory with `cells2stats analyze` (cells2stats 2.0.0). Adds `resources_test_scripts/aviti_cells2stats_run_tiny.sh` to generate a single-tile run directory as test resource.
+
 * `workflows/multiomics/spatial_process_samples`, `workflows/spatial_domains/nichecompass_leiden`: Add `--device_type` and `--managed_memory` arguments to run the steps that have both a CPU and a GPU implementation (e.g. normalization, PCA, neighbors, Leiden clustering and UMAP) with rapids-singlecell from `openpipeline_rapids`. Add `src/workflows/utils/gpu.config` to give GPU-labelled processes access to the host's NVIDIA devices (PR #118).
 
 ## MINOR CHANGES
