@@ -280,4 +280,6 @@ def test_fail_invalid_pretrained_model_file(run_component, tmp_path):
 
 
 if __name__ == "__main__":
-    sys.exit(pytest.main([__file__]))
+    sys.exit(
+        pytest.main([__file__, "-v", "--durations=0", "-o", "faulthandler_timeout=600"])
+    )
