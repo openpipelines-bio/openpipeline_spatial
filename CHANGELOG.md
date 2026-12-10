@@ -14,6 +14,8 @@
 
 ## NEW FUNCTIONALITY
 
+* `filter/filter_teton_cytoprofiling`: Flag the cells of AVITI24 (Teton) data that do not pass the default cell filters of Element's cytoprofiling package (area, assigned counts and assigned rate), with an optional nuclear area filter (PR #xxx).
+
 * `segmentation/cellpose_sam`: Component to segment cells or nuclei from a spatial image using Cellpose-SAM, Cellpose's SAM-based generalist segmentation model (PR #80, PR #102).
 
 * `segmentation/cellpose3`: Component to segment cells or nuclei from an image in a SpatialData Zarr store (e.g. Xenium `morphology_focus`) using Cellpose3, writing the resulting instance segmentation mask back as a labels element (PR 
