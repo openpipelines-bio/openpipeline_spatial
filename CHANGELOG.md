@@ -79,6 +79,8 @@
 
 ## BUG FIXES
 
+* `feature_annotation/spatial_autocorr`: features that have the same value in every cell are now reported with NaN in every column instead of with the minimum permutation p-value, and are left out of the multiple-testing correction, which made every corrected p-value NaN. If all selected features are constant, the component now fails (PR #127).
+
 * `neighbors/join_graphs`: Preserve all modalities of the input MuData in the output; previously only the processed modality was written (PR #97).
 
 * `mapping/spaceranger_count`, `workflows/ingestion/spaceranger_mapping`, `workflows/ingestion/spaceranger_hd_mapping`: Remove the default value of `--filter_probes` so that it is only passed to Space Ranger when set, which fixes runs without `--probe_set` such as Visium HD 3' (PR #104).
