@@ -4,6 +4,30 @@ scope: public
 description: |
   Concatenate multiple SpatialData objects into one SpatialData output.
 
+  If there are two or more inputs, all tables in the inputs must annotate an
+  element. The only exception is that the main tables can be unannotated in all
+  inputs if `--add_sample_tables` is `false`.
+
+  The main tables of the inputs can have different region keys and instance keys
+  (see `--output_region_key` and `--output_instance_key`).
+
+  The instance IDs in the concatenated main table must all have the same type.
+  If some inputs have string IDs and others have integer IDs, the IDs are
+  converted:
+
+  - If all integer IDs belong to shapes, they are converted to strings.
+  - If some integer IDs belong to labels or points, which cannot have converted
+    IDs, the string IDs are converted to integers. To keep string IDs for Xenium
+    data, use a table that annotates `cell_circles`.
+
+  The IDs are converted in the shapes and in all tables that annotate them. The
+  original IDs are stored as strings in the `original_instance_id` column in
+  `obs` of the concatenated main table. If IDs are converted to integers, this
+  column is also added to the converted shapes and tables. Existing columns with
+  this name are kept, so that the IDs of the first inputs are not lost if an
+  output of this component is concatenated again. Original IDs are only unique
+  within an input.
+
 authors:
   - __merge__: /src/authors/luke_zappia.yaml
     roles: [ author ]
@@ -35,9 +59,10 @@ argument_groups:
           Names of the samples, in the same order as `--inputs`. If set, give
           one unique name for each input. The names are used as values in the
           `--anndata_label` column. For two or more inputs, they are also
-          added as suffixes to element and table names. If not set, the names
-          come from the input file names, with numeric suffixes added to make
-          them unique.
+          added as suffixes to element and table names, so they can only have
+          letters, numbers, underscores, dots and hyphens, and must not differ
+          only in case. If not set, the names come from the input file names,
+          with numeric suffixes added to make them unique.
 
   - name: Outputs
     arguments:
@@ -53,6 +78,24 @@ argument_groups:
         default: table
         description: |
           Name of the concatenated main table in the output SpatialData object.
+          Must not be the name of another element in the output.
+      - name: --output_region_key
+        type: string
+        default: region
+        description: |
+          Name of the region key column in `obs` of the concatenated main table
+          if the input tables have different region keys. If all input tables
+          have the same region key, that key is kept and this argument is not
+          used.
+      - name: --output_instance_key
+        type: string
+        default: instance_key
+        description: |
+          Name of the instance key column in `obs` of the concatenated main
+          table if the input tables have different instance keys. If all input
+          tables have the same instance key, that key is kept and this argument
+          is not used. If string IDs are converted to integers, the integer IDs
+          are always stored in this column.
       - name: --add_sample_tables
         type: boolean
         default: true
@@ -65,8 +108,7 @@ argument_groups:
 
   - name: SpatialData options
     description: |
-      Options for how to concatenate the SpatialData objects, passed to
-      `spatialdata.concatenate`.
+      Options for how to concatenate the SpatialData objects.
     arguments:
       - name: --attrs_merge
         type: string
@@ -74,6 +116,8 @@ argument_groups:
         description: |
           The method to use for merging elements in `attrs` when concatenating
           the SpatialData objects. See `anndata_merge` for options and details.
+          Merging is applied recursively. If not set, no elements are kept for
+          two or more inputs.
 
   - name: AnnData options
     description: |
@@ -88,11 +132,11 @@ argument_groups:
           The type of join to perform on the AnnData objects when concatenating
           the main tables of the SpatialData objects:
 
-          - "inner": Only variables (genes) that are present in all objects are
-            kept.
-          - "outer": All variables (genes) that are present in any object are
-            kept. Sparse arrays are padded with zeros, other objects are filled
-            with missing values.
+          - "inner": Only variables (genes), `obs` columns, layers and `obsm`
+            elements that are present in all objects are kept.
+          - "outer": All variables (genes), `obs` columns, layers and `obsm`
+            elements that are present in any object are kept. Sparse arrays are
+            padded with zeros, other objects are filled with missing values.
 
           See `anndata.concat` for details.
       - name: --anndata_merge
