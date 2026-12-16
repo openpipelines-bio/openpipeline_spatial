@@ -647,6 +647,60 @@ def test_unannotated_main_tables_no_sample_tables(run_component, tmp_path):
     assert "spatialdata_attrs" not in table.uns
 
 
+@pytest.mark.parametrize(
+    "file_names, sample_names, expected",
+    [
+        (["a", "b"], "sample 1,sample_2", "not valid in element names: ['sample 1']"),
+        (["a", "b"], "sample_1,sample/2", "not valid in element names: ['sample/2']"),
+        (["a (1)", "b"], None, "not valid in element names: ['a (1)']"),
+        (["a", "b"], "Sample,sample", "differ only in case"),
+    ],
+)
+def test_invalid_sample_names(
+    run_component, tmp_path, file_names, sample_names, expected
+):
+    """Sample names that are not valid in element names give a clear error."""
+    args = ["--output", str(tmp_path / "output.zarr")]
+    for name in file_names:
+        path = tmp_path / f"{name}.zarr"
+        args += ["--inputs", write_synthetic(path, "cells", "cell_id", INTEGER_IDS)]
+    if sample_names:
+        args += ["--sample_names", sample_names]
+
+    with pytest.raises(subprocess.CalledProcessError) as err:
+        run_component(args)
+    stdout = err.value.stdout.decode("utf-8")
+    assert expected in stdout
+    assert "--sample_names" in stdout
+
+
+def test_valid_sample_names(run_component, tmp_path):
+    """Dots, hyphens, underscores and non-ASCII letters are valid."""
+    first = write_synthetic(tmp_path / "a.zarr", "cells", "cell_id", INTEGER_IDS)
+    second = write_synthetic(tmp_path / "b.zarr", "cells", "cell_id", INTEGER_IDS)
+    output = tmp_path / "output.zarr"
+
+    run_component(
+        ["--inputs", first, "--inputs", second, "--output", str(output)]
+        + ["--sample_names", "s.1-x_y,é2"]
+    )
+
+    assert set(sd.read_zarr(output).shapes) == {"cells-s.1-x_y", "cells-é2"}
+
+
+def test_single_input_any_sample_name(run_component, tmp_path):
+    """The name of a single input is not used in element names."""
+    path = write_synthetic(tmp_path / "a.zarr", "cells", "cell_id", INTEGER_IDS)
+    output = tmp_path / "output.zarr"
+
+    run_component(
+        ["--inputs", path, "--output", str(output)]
+        + ["--sample_names", "sample 1", "--anndata_label", "batch"]
+    )
+
+    assert list(sd.read_zarr(output)["table"].obs["batch"].unique()) == ["sample 1"]
+
+
 def test_same_instance_key_is_kept(run_component, tmp_path):
     """--output_instance_key is not used if all inputs have the same key."""
     first = write_synthetic(tmp_path / "a.zarr", "cells", "cell_id", STRING_IDS)

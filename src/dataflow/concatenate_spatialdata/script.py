@@ -52,6 +52,24 @@ def get_unique_names_from_inputs(inputs):
     return names
 
 
+def check_sample_names(names):
+    """Raise an error if SpatialData does not accept the names in element names."""
+    invalid = [
+        name for name in names if not all(c.isalnum() or c in "_-." for c in name)
+    ]
+    if invalid:
+        raise ValueError(
+            "Sample names have characters that are not valid in element names: "
+            f"{invalid}. Use --sample_names to set names with only letters, numbers, "
+            "underscores, dots and hyphens."
+        )
+    if len({name.lower() for name in names}) < len(names):
+        raise ValueError(
+            f"Sample names must not differ only in case, got {names}. Use "
+            "--sample_names to set other names."
+        )
+
+
 def check_table(sdata, table_name, input_path):
     """Raise an error if a table is not in a SpatialData object."""
     if table_name not in sdata.tables:
@@ -300,6 +318,8 @@ def main(par):
         sdata.write(par["output"])
         logger.info("Done.")
         return 0
+
+    check_sample_names(par["sample_names"])
 
     logger.info("Reading %d SpatialData objects…", len(par["inputs"]))
     sdatas = {}
