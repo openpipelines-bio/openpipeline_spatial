@@ -4,6 +4,26 @@ scope: public
 description: |
   Concatenate multiple SpatialData objects into one SpatialData output.
 
+  The main tables of the inputs can have different region keys and instance keys
+  (see `--output_region_key` and `--output_instance_key`).
+
+  The instance IDs in the concatenated main table must all have the same type.
+  If some inputs have string IDs and others have integer IDs, the IDs are
+  converted:
+
+  - If all integer IDs belong to shapes, they are converted to strings.
+  - If some integer IDs belong to labels or points, which cannot have converted
+    IDs, the string IDs are converted to integers. To keep string IDs for Xenium
+    data, use a table that annotates `cell_circles`.
+
+  The IDs are converted in the shapes and in all tables that annotate them. The
+  original IDs are stored as strings in the `original_instance_id` column in
+  `obs` of the concatenated main table. If IDs are converted to integers, this
+  column is also added to the converted shapes and tables. Existing columns with
+  this name are kept, so that the IDs of the first inputs are not lost if an
+  output of this component is concatenated again. Original IDs are only unique
+  within an input.
+
 authors:
   - __merge__: /src/authors/luke_zappia.yaml
     roles: [ author ]
@@ -53,6 +73,23 @@ argument_groups:
         default: table
         description: |
           Name of the concatenated main table in the output SpatialData object.
+      - name: --output_region_key
+        type: string
+        default: region
+        description: |
+          Name of the region key column in `obs` of the concatenated main table
+          if the input tables have different region keys. If all input tables
+          have the same region key, that key is kept and this argument is not
+          used.
+      - name: --output_instance_key
+        type: string
+        default: instance_key
+        description: |
+          Name of the instance key column in `obs` of the concatenated main
+          table if the input tables have different instance keys. If all input
+          tables have the same instance key, that key is kept and this argument
+          is not used. If string IDs are converted to integers, the integer IDs
+          are always stored in this column.
       - name: --add_sample_tables
         type: boolean
         default: true

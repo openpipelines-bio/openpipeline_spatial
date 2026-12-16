@@ -2,7 +2,9 @@ import sys
 from pathlib import Path
 
 import anndata as ad
+import pandas as pd
 import spatialdata as sd
+from pandas.api.types import is_string_dtype
 
 ## VIASH START
 par = {
@@ -11,6 +13,8 @@ par = {
     "sample_names": None,
     "output": "output.zarr",
     "output_table": "table",
+    "output_region_key": "region",
+    "output_instance_key": "instance_key",
     "add_sample_tables": True,
     "attrs_merge": None,
     "anndata_join": "inner",
@@ -23,6 +27,8 @@ par = {
 
 sys.path.insert(0, meta["resources_dir"])
 from setup_logger import setup_logger  # noqa: E402
+
+ORIGINAL_ID_COLUMN = "original_instance_id"
 
 
 def get_unique_names_from_inputs(inputs):
@@ -70,9 +76,157 @@ def _find_renamed_region(original_region, sample_key, concatenated):
     )
 
 
+def get_regions(table):
+    """Get the names of the elements that a table annotates as a list."""
+    regions = table.uns["spatialdata_attrs"].get("region", [])
+    if isinstance(regions, str):
+        return [regions]
+    return list(regions)
+
+
+def has_string_ids(table):
+    """Check if the instance IDs of a table are strings."""
+    instance_key = table.uns["spatialdata_attrs"]["instance_key"]
+    return is_string_dtype(table.obs[instance_key])
+
+
+def add_original_ids(df, ids):
+    """Add the original IDs, unless an earlier concatenation already added them."""
+    if ORIGINAL_ID_COLUMN not in df.columns:
+        df[ORIGINAL_ID_COLUMN] = ids
+
+
+def get_linked_elements(sdata, regions):
+    """Get the elements and tables that must have the same type of IDs.
+
+    Other tables can annotate the same elements as the main table, and those
+    tables can also annotate other elements.
+    """
+    regions = set(regions)
+    while True:
+        tables = [
+            table
+            for table in sdata.tables.values()
+            if table.uns.get("spatialdata_attrs") is not None
+            and regions & set(get_regions(table))
+        ]
+        linked_regions = regions.union(*(get_regions(table) for table in tables))
+        if linked_regions == regions:
+            return sorted(regions), tables
+        regions = linked_regions
+
+
+def convert_ids_to_strings(sdata, regions):
+    """Convert the integer IDs of shapes and the tables that annotate them."""
+    regions, tables = get_linked_elements(sdata, regions)
+    for region in regions:
+        # Tables can annotate elements that are not in the object
+        if region not in sdata.shapes:
+            continue
+        shapes = sdata.shapes[region].copy()
+        shapes.index = shapes.index.astype(str)
+        sdata.shapes[region] = shapes
+    for table in tables:
+        instance_key = table.uns["spatialdata_attrs"]["instance_key"]
+        table.obs[instance_key] = table.obs[instance_key].astype(str)
+
+
+def convert_ids_to_integers(sdata, regions, new_key, sample_name):
+    """Convert the string IDs of shapes and the tables that annotate them.
+
+    The integer IDs are the positions of the instances in the shapes. They are
+    stored in a new obs column, and the string IDs are stored in both the shapes
+    and the tables.
+    """
+    regions, tables = get_linked_elements(sdata, regions)
+
+    string_ids = []
+    for table in tables:
+        instance_key = table.uns["spatialdata_attrs"]["instance_key"]
+        check_new_obs_key(
+            table, instance_key, new_key, sample_name, "--output_instance_key"
+        )
+        string_ids.append(table.obs[instance_key].astype(str))
+        add_original_ids(table.obs, string_ids[-1])
+        table.obs[new_key] = -1
+        table.uns["spatialdata_attrs"]["instance_key"] = new_key
+
+    for region in regions:
+        if region in sdata.points:
+            raise ValueError(
+                f"Cannot combine the string IDs of points '{region}' in sample "
+                f"'{sample_name}' with the integer IDs of other samples. Only the "
+                "IDs of shapes can be converted."
+            )
+
+        all_ids = pd.Index([], dtype=str)
+        # Tables can annotate elements that are not in the object
+        if region in sdata.shapes:
+            shapes = sdata.shapes[region].copy()
+            if not shapes.index.is_unique:
+                raise ValueError(
+                    f"Cannot convert the string IDs of '{region}' in sample "
+                    f"'{sample_name}' to integers because it has duplicate IDs."
+                )
+            all_ids = shapes.index.astype(str)
+            add_original_ids(shapes, all_ids)
+            shapes.index = pd.Index(range(len(shapes)), dtype="int64")
+            sdata.shapes[region] = shapes
+
+        # Instances that are not in the shapes get integers after those that are
+        table_rows = [
+            (table.obs[table.uns["spatialdata_attrs"]["region_key"]] == region)
+            for table in tables
+        ]
+        for ids, rows in zip(string_ids, table_rows):
+            all_ids = all_ids.append(pd.Index(ids[rows], dtype=all_ids.dtype))
+        all_ids = all_ids.unique()
+        for table, ids, rows in zip(tables, string_ids, table_rows):
+            table.obs.loc[rows, new_key] = all_ids.get_indexer(ids[rows])
+
+
+def check_new_obs_key(table, old_key, new_key, sample_name, argument):
+    """Raise an error if a new key would replace another obs column."""
+    if new_key != old_key and new_key in table.obs.columns:
+        raise ValueError(
+            f"Cannot use '{new_key}' instead of '{old_key}' because the table of "
+            f"sample '{sample_name}' already has a column '{new_key}'. Set another "
+            f"name with {argument}."
+        )
+
+
+def rename_obs_key(table, old_key, new_key, sample_name, argument):
+    """Rename an obs column, without replacing another column."""
+    check_new_obs_key(table, old_key, new_key, sample_name, argument)
+    if old_key != new_key:
+        table.obs = table.obs.rename(columns={old_key: new_key})
+
+
+def get_output_key(tables, key_type, default, logger):
+    """Get the key that all tables have, or the default if the keys differ."""
+    keys = {table.uns["spatialdata_attrs"][key_type] for table in tables}
+    if len(keys) == 1:
+        return keys.pop()
+    if keys:
+        logger.info(
+            "Input tables have different values for %s %s – using '%s'.",
+            key_type,
+            sorted(keys),
+            default,
+        )
+    return default
+
+
 def main(par):
     logger = setup_logger()
     logger.info("Concatenate SpatialData (spatialdata v%s)", sd.__version__)
+
+    for argument in ["output_region_key", "output_instance_key", "anndata_label"]:
+        if par[argument] == ORIGINAL_ID_COLUMN:
+            raise ValueError(
+                f"--{argument} cannot be '{ORIGINAL_ID_COLUMN}', because this column "
+                "is used for the original instance IDs."
+            )
 
     if not par["input_table"]:
         par["input_table"] = ["table"] * len(par["inputs"])
@@ -141,7 +295,57 @@ def main(par):
         sdatas[name] = sd.read_zarr(input_path)
         check_table(sdatas[name], input_table, input_path)
         main_tables[name] = sdatas[name][input_table]
-        if not par["add_sample_tables"]:
+
+    annotated_tables = {
+        name: table
+        for name, table in main_tables.items()
+        if table.uns.get("spatialdata_attrs") is not None
+    }
+
+    # All IDs in the concatenated table must have the same type. Strings are
+    # preferred but only shapes can have them, the IDs of labels are integers.
+    string_ids = {name: has_string_ids(t) for name, t in annotated_tables.items()}
+    mixed_types = len(set(string_ids.values())) > 1
+    original_ids = {}
+    # Inputs from an earlier concatenation can already have original IDs. They are
+    # then added for all samples, so that an inner join keeps the column.
+    if mixed_types or any(
+        ORIGINAL_ID_COLUMN in table.obs.columns for table in annotated_tables.values()
+    ):
+        original_ids = {
+            name: table.obs[table.uns["spatialdata_attrs"]["instance_key"]].astype(str)
+            for name, table in annotated_tables.items()
+        }
+
+    if mixed_types:
+        to_strings = not any(
+            region in sdatas[name].labels or region in sdatas[name].points
+            for name, table in annotated_tables.items()
+            if not string_ids[name]
+            for region in get_linked_elements(sdatas[name], get_regions(table))[0]
+        )
+        logger.warning(
+            "Samples have both string and integer instance IDs – converting all IDs "
+            "to %s. The original IDs are stored in '%s'.",
+            "strings" if to_strings else "integers",
+            ORIGINAL_ID_COLUMN,
+        )
+        for name, table in annotated_tables.items():
+            if string_ids[name] == to_strings:
+                continue
+            logger.info("  Converting the IDs of %s", name)
+            if to_strings:
+                convert_ids_to_strings(sdatas[name], get_regions(table))
+            else:
+                convert_ids_to_integers(
+                    sdatas[name],
+                    get_regions(table),
+                    par["output_instance_key"],
+                    name,
+                )
+
+    if not par["add_sample_tables"]:
+        for name, input_table in zip(par["sample_names"], par["input_table"]):
             logger.info("  Removing sample table '%s' from %s", input_table, name)
             del sdatas[name][input_table]
 
@@ -153,44 +357,39 @@ def main(par):
     )
 
     logger.info("Concatenating main tables…")
-    region_key = None
-    instance_key = None
+    region_key = get_output_key(
+        annotated_tables.values(), "region_key", par["output_region_key"], logger
+    )
+    instance_key = get_output_key(
+        annotated_tables.values(), "instance_key", par["output_instance_key"], logger
+    )
+
     all_new_regions = []
-    updated_tables = {}
-
-    for name, table in main_tables.items():
-        attrs = table.uns.get("spatialdata_attrs")
-
-        if attrs is None:
-            updated_tables[name] = table
-            continue
-
-        if region_key is None:
-            region_key = attrs.get("region_key")
-        if instance_key is None:
-            instance_key = attrs.get("instance_key")
-
-        original_regions = attrs.get("region", [])
-        if hasattr(original_regions, "tolist"):
-            original_regions = original_regions.tolist()
-        elif isinstance(original_regions, str):
-            original_regions = [original_regions]
-        else:
-            original_regions = list(original_regions)
-
+    for name, table in annotated_tables.items():
+        table_attrs = table.uns["spatialdata_attrs"]
         region_mapping = {
-            r: _find_renamed_region(r, name, concatenated) for r in original_regions
+            r: _find_renamed_region(r, name, concatenated) for r in get_regions(table)
         }
         all_new_regions.extend(region_mapping.values())
 
-        if region_key and region_key in table.obs.columns:
-            table.obs[region_key] = table.obs[region_key].map(
-                lambda x, m=region_mapping: m.get(x, x)
-            )
-        updated_tables[name] = table
+        rename_obs_key(
+            table, table_attrs["region_key"], region_key, name, "--output_region_key"
+        )
+        rename_obs_key(
+            table,
+            table_attrs["instance_key"],
+            instance_key,
+            name,
+            "--output_instance_key",
+        )
+        if name in original_ids:
+            add_original_ids(table.obs, original_ids[name])
+        table.obs[region_key] = table.obs[region_key].map(
+            lambda x, m=region_mapping: m.get(x, x)
+        )
 
     concatenated[par["output_table"]] = ad.concat(
-        updated_tables,
+        main_tables,
         join=par["anndata_join"],
         merge=par["anndata_merge"],
         uns_merge=par["anndata_uns_merge"],
@@ -199,7 +398,7 @@ def main(par):
         pairwise=par["anndata_pairwise"],
     )
 
-    if region_key and instance_key and all_new_regions:
+    if all_new_regions:
         concatenated[par["output_table"]].uns["spatialdata_attrs"] = {
             "region": all_new_regions,
             "region_key": region_key,
