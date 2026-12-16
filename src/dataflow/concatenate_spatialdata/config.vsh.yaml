@@ -102,8 +102,7 @@ argument_groups:
 
   - name: SpatialData options
     description: |
-      Options for how to concatenate the SpatialData objects, passed to
-      `spatialdata.concatenate`.
+      Options for how to concatenate the SpatialData objects.
     arguments:
       - name: --attrs_merge
         type: string
@@ -111,6 +110,8 @@ argument_groups:
         description: |
           The method to use for merging elements in `attrs` when concatenating
           the SpatialData objects. See `anndata_merge` for options and details.
+          Merging is applied recursively. If not set, no elements are kept for
+          two or more inputs.
 
   - name: AnnData options
     description: |

@@ -350,10 +350,15 @@ def main(par):
             del sdatas[name][input_table]
 
     logger.info("Concatenating SpatialData objects…")
-    concatenated = sd.concatenate(
-        sdatas,
-        concatenate_tables=False,
-        attrs_merge=par["attrs_merge"],
+    concatenated = sd.concatenate(sdatas, concatenate_tables=False)
+
+    # sd.concatenate loses the attrs if the inputs are a dictionary, so they are
+    # merged as the uns of empty AnnData objects, which uses the same strategies
+    concatenated.attrs = dict(
+        ad.concat(
+            [ad.AnnData(uns=dict(sdata.attrs)) for sdata in sdatas.values()],
+            uns_merge=par["attrs_merge"],
+        ).uns
     )
 
     logger.info("Concatenating main tables…")

@@ -545,6 +545,43 @@ def test_anndata_uns_merge(run_component, tmp_path, second_key, uns_merge, expec
     check_annotation(result, "table", "cells-b", INTEGER_IDS)
 
 
+@pytest.mark.parametrize(
+    "extra_args, expected",
+    [
+        ([], {}),
+        (["--attrs_merge", "same"], {"shared": "x", "nested": {"p": 1}}),
+        (
+            ["--attrs_merge", "unique"],
+            {"shared": "x", "nested": {"p": 1}, "extra": "y"},
+        ),
+        (
+            ["--attrs_merge", "first"],
+            {"shared": "x", "sample": "a", "nested": {"p": 1, "q": 2}, "extra": "y"},
+        ),
+        (["--attrs_merge", "only"], {"extra": "y"}),
+    ],
+)
+def test_attrs_merge(run_component, tmp_path, extra_args, expected):
+    """--attrs_merge merges the attrs of the SpatialData objects."""
+    all_attrs = {
+        "a": {"shared": "x", "sample": "a", "nested": {"p": 1, "q": 2}},
+        "b": {"shared": "x", "sample": "b", "nested": {"p": 1, "q": 3}, "extra": "y"},
+    }
+    args = ["--output", str(tmp_path / "output.zarr")]
+    for name, attrs in all_attrs.items():
+        source = write_synthetic(
+            tmp_path / f"source_{name}.zarr", "cells", "cell_id", INTEGER_IDS
+        )
+        sdata = sd.read_zarr(source)
+        sdata.attrs = attrs
+        sdata.write(tmp_path / f"{name}.zarr")
+        args += ["--inputs", str(tmp_path / f"{name}.zarr")]
+
+    run_component(args + extra_args)
+
+    assert dict(sd.read_zarr(tmp_path / "output.zarr").attrs) == expected
+
+
 def test_same_instance_key_is_kept(run_component, tmp_path):
     """--output_instance_key is not used if all inputs have the same key."""
     first = write_synthetic(tmp_path / "a.zarr", "cells", "cell_id", STRING_IDS)
