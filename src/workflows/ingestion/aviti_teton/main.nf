@@ -37,10 +37,12 @@ workflow run_wf {
           "output": state.output_cells2stats,
           "qc_report": state.output_qc_report,
         ]},
-        toState: [
-          "output_cells2stats": "output",
-          "output_qc_report": "qc_report",
-        ]
+        // The QC report is optional: when it was not produced, explicitly set it to null so that
+        // the filename template from the input state is not published (setState drops null values).
+        toState: { id, output, state -> state + [
+          "output_cells2stats": output.output,
+          "output_qc_report": output.qc_report,
+        ]}
       )
       | from_cells2stats_to_h5mu.run(
         fromState: { id, state -> [
@@ -61,15 +63,6 @@ workflow run_wf {
         toState: ["output_h5mu": "output"]
       )
       | setState(["output_cells2stats", "output_qc_report", "output_h5mu"])
-      // Drop the placeholder path that viash fills in for an optional output that was not
-      // produced (the QC report), otherwise publishing it fails.
-      | map { id, state ->
-        def new_state = state.findAll { k, v ->
-          def s = v == null ? '' : v.toString()
-          v != null && !(s.contains('$id') || s.contains('$key'))
-        }
-        [id, new_state]
-      }
 
   emit:
     output_ch
