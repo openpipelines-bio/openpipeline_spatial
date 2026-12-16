@@ -582,6 +582,71 @@ def test_attrs_merge(run_component, tmp_path, extra_args, expected):
     assert dict(sd.read_zarr(tmp_path / "output.zarr").attrs) == expected
 
 
+def write_unannotated(path, tmp_path, unannotated_table):
+    """Write a SpatialData object with a table that does not annotate an element."""
+    sdata = sd.read_zarr(
+        write_synthetic(
+            tmp_path / f"source_{path.name}", "cells", "cell_id", INTEGER_IDS
+        )
+    )
+    table = sdata["table"].copy()
+    del table.uns["spatialdata_attrs"]
+    if unannotated_table in sdata.tables:
+        del sdata[unannotated_table]
+    sdata[unannotated_table] = table
+    sdata.write(path)
+    return str(path)
+
+
+@pytest.mark.parametrize(
+    "unannotated_tables, extra_args, expected",
+    [
+        (["table", None], [], "Main tables of some inputs"),
+        (["table", None], ["--add_sample_tables", "false"], "Main tables of some"),
+        (["table", "table"], [], "Table 'table' in '{a}'"),
+        ([None, "extra"], [], "Table 'extra' in '{b}'"),
+        ([None, "extra"], ["--add_sample_tables", "false"], "Table 'extra' in '{b}'"),
+    ],
+)
+def test_unannotated_tables(
+    run_component, tmp_path, unannotated_tables, extra_args, expected
+):
+    """Tables that do not annotate an element give a clear error."""
+    paths = {}
+    for name, unannotated_table in zip(["a", "b"], unannotated_tables):
+        path = tmp_path / f"{name}.zarr"
+        if unannotated_table is None:
+            paths[name] = write_synthetic(path, "cells", "cell_id", INTEGER_IDS)
+        else:
+            paths[name] = write_unannotated(path, tmp_path, unannotated_table)
+
+    with pytest.raises(subprocess.CalledProcessError) as err:
+        run_component(
+            ["--inputs", paths["a"], "--inputs", paths["b"]]
+            + ["--output", str(tmp_path / "output.zarr")]
+            + extra_args
+        )
+    assert expected.format(**paths) in err.value.stdout.decode("utf-8")
+
+
+def test_unannotated_main_tables_no_sample_tables(run_component, tmp_path):
+    """Main tables can be concatenated if none of them annotates an element."""
+    inputs = [
+        write_unannotated(tmp_path / f"{name}.zarr", tmp_path, "table")
+        for name in ["a", "b"]
+    ]
+    output = tmp_path / "output.zarr"
+
+    run_component(
+        ["--inputs", inputs[0], "--inputs", inputs[1], "--output", str(output)]
+        + ["--add_sample_tables", "false"]
+    )
+
+    table = sd.read_zarr(output)["table"]
+    assert table.n_obs == 2 * len(INTEGER_IDS)
+    assert "spatialdata_attrs" not in table.uns
+
+
 def test_same_instance_key_is_kept(run_component, tmp_path):
     """--output_instance_key is not used if all inputs have the same key."""
     first = write_synthetic(tmp_path / "a.zarr", "cells", "cell_id", STRING_IDS)

@@ -4,6 +4,10 @@ scope: public
 description: |
   Concatenate multiple SpatialData objects into one SpatialData output.
 
+  If there are two or more inputs, all tables in the inputs must annotate an
+  element. The only exception is that the main tables can be unannotated in all
+  inputs if `--add_sample_tables` is `false`.
+
   The main tables of the inputs can have different region keys and instance keys
   (see `--output_region_key` and `--output_instance_key`).
 

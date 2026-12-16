@@ -61,6 +61,22 @@ def check_table(sdata, table_name, input_path):
         )
 
 
+def check_annotated_tables(sdata, input_path):
+    """Raise an error if a table does not annotate an element.
+
+    SpatialData objects can have these tables but sd.concatenate does not accept them.
+    """
+    for table_name, table in sdata.tables.items():
+        if table.uns.get("spatialdata_attrs") is None:
+            raise ValueError(
+                f"Table '{table_name}' in '{input_path}' does not annotate an "
+                "element (no 'spatialdata_attrs' in uns), so it cannot be "
+                "concatenated. Use spatialdata.models.TableModel.parse to annotate "
+                "an element, or remove the table. If no main table annotates an "
+                "element, you can also use --add_sample_tables false."
+            )
+
+
 def _find_renamed_region(original_region, sample_key, concatenated):
     all_elements = (
         set(concatenated.shapes) | set(concatenated.labels) | set(concatenated.points)
@@ -301,6 +317,13 @@ def main(par):
         for name, table in main_tables.items()
         if table.uns.get("spatialdata_attrs") is not None
     }
+    if annotated_tables and len(annotated_tables) < len(main_tables):
+        unannotated = [name for name in main_tables if name not in annotated_tables]
+        raise ValueError(
+            "Main tables of some inputs do not annotate an element (no "
+            f"'spatialdata_attrs' in uns), but others do: {unannotated}. Use "
+            "spatialdata.models.TableModel.parse to annotate an element."
+        )
 
     # All IDs in the concatenated table must have the same type. Strings are
     # preferred but only shapes can have them, the IDs of labels are integers.
@@ -348,6 +371,9 @@ def main(par):
         for name, input_table in zip(par["sample_names"], par["input_table"]):
             logger.info("  Removing sample table '%s' from %s", input_table, name)
             del sdatas[name][input_table]
+
+    for sdata, input_path in zip(sdatas.values(), par["inputs"]):
+        check_annotated_tables(sdata, input_path)
 
     logger.info("Concatenating SpatialData objects…")
     concatenated = sd.concatenate(sdatas, concatenate_tables=False)
