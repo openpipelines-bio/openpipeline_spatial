@@ -388,7 +388,7 @@ def main(par):
             lambda x, m=region_mapping: m.get(x, x)
         )
 
-    concatenated[par["output_table"]] = ad.concat(
+    output_table = ad.concat(
         main_tables,
         join=par["anndata_join"],
         merge=par["anndata_merge"],
@@ -398,12 +398,15 @@ def main(par):
         pairwise=par["anndata_pairwise"],
     )
 
+    # The table is validated when it is added to the SpatialData object, so the
+    # merged metadata must be replaced first
     if all_new_regions:
-        concatenated[par["output_table"]].uns["spatialdata_attrs"] = {
+        output_table.uns["spatialdata_attrs"] = {
             "region": all_new_regions,
             "region_key": region_key,
             "instance_key": instance_key,
         }
+    concatenated[par["output_table"]] = output_table
 
     logger.info("Writing concatenated SpatialData to '%s'…", par["output"])
     concatenated.write(par["output"])

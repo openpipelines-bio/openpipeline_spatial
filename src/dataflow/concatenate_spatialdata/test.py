@@ -417,6 +417,7 @@ def write_synthetic(
     region_key="region",
     element_type="shapes",
     extra_obs=None,
+    extra_uns=None,
 ):
     """Write a small SpatialData object with a table that annotates one element."""
     coordinates = np.arange(len(ids), dtype=float)
@@ -449,6 +450,7 @@ def write_synthetic(
         region_key=region_key,
         instance_key=instance_key,
     )
+    table.uns.update(extra_uns or {})
     sd.SpatialData(tables={"table": table}, **{element_type: {element: parsed}}).write(
         path
     )
@@ -499,6 +501,48 @@ def test_different_instance_keys(
     for name, key in [("table-a", "location_id"), ("table-b", "cell_id")]:
         assert result[name].uns["spatialdata_attrs"]["instance_key"] == key
         assert key in result[name].obs.columns
+
+
+@pytest.mark.parametrize(
+    "uns_merge, expected",
+    [
+        ("same", {"shared": "x"}),
+        ("unique", {"shared": "x", "extra": "y"}),
+        ("first", {"shared": "x", "sample": "a", "extra": "y"}),
+        ("only", {"extra": "y"}),
+    ],
+)
+@pytest.mark.parametrize("second_key", ["cell_id", "location_id"])
+def test_anndata_uns_merge(run_component, tmp_path, second_key, uns_merge, expected):
+    """--anndata_uns_merge merges uns, except for the annotation metadata."""
+    first = write_synthetic(
+        tmp_path / "a.zarr",
+        "cells",
+        "cell_id",
+        INTEGER_IDS,
+        extra_uns={"shared": "x", "sample": "a"},
+    )
+    second = write_synthetic(
+        tmp_path / "b.zarr",
+        "cells",
+        second_key,
+        INTEGER_IDS,
+        extra_uns={"shared": "x", "sample": "b", "extra": "y"},
+    )
+    output = tmp_path / "output.zarr"
+
+    run_component(
+        ["--inputs", first, "--inputs", second, "--output", str(output)]
+        + ["--anndata_uns_merge", uns_merge]
+    )
+
+    result = sd.read_zarr(output)
+    uns = dict(result["table"].uns)
+    attrs = uns.pop("spatialdata_attrs")
+    assert uns == expected
+    assert list(attrs["region"]) == ["cells-a", "cells-b"]
+    check_annotation(result, "table", "cells-a", INTEGER_IDS)
+    check_annotation(result, "table", "cells-b", INTEGER_IDS)
 
 
 def test_same_instance_key_is_kept(run_component, tmp_path):
