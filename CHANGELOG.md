@@ -1,25 +1,20 @@
-# openpipeline_spatial v1.0.1
+# openpipeline_spatial x.y.z
 
 ## BUG FIXES
 
-* `dataflow/concatenate_spatialdata`: Support input tables with different instance keys, region keys or instance ID types, for example Visium HD bins and segmented cells.
-  Different keys are combined in the columns set by the new `--output_region_key` (default `region`) and `--output_instance_key` (default `instance_key`) arguments.
-  If the inputs have both string and integer IDs, all IDs are converted to strings, or to integers if a table with integer IDs annotates labels or points, for example the default output of `convert/from_xenium_to_spatialdata`.
-  The original IDs are then stored in the `original_instance_id` column (PR #136).
+* `dataflow/concatenate_spatialdata`: (PR #136)
+  - Support input tables with different instance keys, region keys or instance ID types, for example Visium HD bins and segmented cells.
+    Different keys are combined in the columns set by the new `--output_region_key` (default `region`) and `--output_instance_key` (default `instance_key`) arguments.
+    If the inputs have both string and integer IDs, all IDs are converted to strings, or to integers if a table with integer IDs annotates labels or points,.
+    The original IDs are then stored in the `original_instance_id` column.
+  - Fix `--anndata_uns_merge` with `same`, `unique` or `first`, which failed for two or more inputs.
+  - Fix `--attrs_merge`, which had no effect, so that the `attrs` of the output were always empty for two or more inputs.
+  - Give a clear error for tables that do not annotate an element, which cannot be concatenated.
+  - Give a clear error for sample names that are not valid in element names.
+  - Give an error if `--output_table` is the name of another table in the output.
+  - Log a warning if the main tables do not share any genes, and correct the description of `--anndata_join`.
 
-* `dataflow/concatenate_spatialdata`: Fix `--anndata_uns_merge` with `same`, `unique` or `first`, which failed for two or more inputs (PR #136).
-
-* `dataflow/concatenate_spatialdata`: Fix `--attrs_merge`, which had no effect, so that the `attrs` of the output were always empty for two or more inputs (PR #136).
-
-* `dataflow/concatenate_spatialdata`: Give a clear error for tables that do not annotate an element, which cannot be concatenated (PR #136).
-
-* `dataflow/concatenate_spatialdata`: Give a clear error for sample names that are not valid in element names, for example names with spaces (PR #136).
-
-* `dataflow/concatenate_spatialdata`: Give an error if `--output_table` is the name of another table in the output, which was replaced without a message (PR #136).
-
-* `dataflow/concatenate_spatialdata`: Log a warning if the main tables do not share any genes, and correct the description of `--anndata_join` (PR #136).
-
-# openpipeline_spatial v1.0.0
+# openpipeline_spatial 1.0.0
 
 ## BREAKING CHANGES
 
