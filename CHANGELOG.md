@@ -1,4 +1,4 @@
-# openpipeline_spatial x.y.z
+# openpipeline_spatial 1.0.1
 
 ## BUG FIXES
 
