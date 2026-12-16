@@ -78,6 +78,7 @@ argument_groups:
         default: table
         description: |
           Name of the concatenated main table in the output SpatialData object.
+          Must not be the name of another element in the output.
       - name: --output_region_key
         type: string
         default: region
@@ -131,11 +132,11 @@ argument_groups:
           The type of join to perform on the AnnData objects when concatenating
           the main tables of the SpatialData objects:
 
-          - "inner": Only variables (genes) that are present in all objects are
-            kept.
-          - "outer": All variables (genes) that are present in any object are
-            kept. Sparse arrays are padded with zeros, other objects are filled
-            with missing values.
+          - "inner": Only variables (genes), `obs` columns, layers and `obsm`
+            elements that are present in all objects are kept.
+          - "outer": All variables (genes), `obs` columns, layers and `obsm`
+            elements that are present in any object are kept. Sparse arrays are
+            padded with zeros, other objects are filled with missing values.
 
           See `anndata.concat` for details.
       - name: --anndata_merge

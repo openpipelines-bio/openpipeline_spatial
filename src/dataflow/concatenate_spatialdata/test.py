@@ -418,6 +418,7 @@ def write_synthetic(
     element_type="shapes",
     extra_obs=None,
     extra_uns=None,
+    genes=("gene_a", "gene_b"),
 ):
     """Write a small SpatialData object with a table that annotates one element."""
     coordinates = np.arange(len(ids), dtype=float)
@@ -442,9 +443,9 @@ def write_synthetic(
     ).assign(**(extra_obs or {}))
     table = TableModel.parse(
         ad.AnnData(
-            X=np.ones((len(ids), 2), dtype=np.float32),
+            X=np.ones((len(ids), len(genes)), dtype=np.float32),
             obs=obs,
-            var=pd.DataFrame(index=["gene_a", "gene_b"]),
+            var=pd.DataFrame(index=list(genes)),
         ),
         region=element,
         region_key=region_key,
@@ -699,6 +700,63 @@ def test_single_input_any_sample_name(run_component, tmp_path):
     )
 
     assert list(sd.read_zarr(output)["table"].obs["batch"].unique()) == ["sample 1"]
+
+
+@pytest.mark.parametrize(
+    "second_genes, extra_args, n_vars",
+    [
+        (["gene_c"], [], 0),
+        (["gene_c"], ["--anndata_join", "outer"], 3),
+        (["gene_b", "gene_c"], [], 1),
+    ],
+)
+def test_no_shared_genes_warning(
+    run_component, tmp_path, second_genes, extra_args, n_vars
+):
+    """A warning is logged if the concatenated table has no genes."""
+    first = write_synthetic(tmp_path / "a.zarr", "cells", "cell_id", INTEGER_IDS)
+    second = write_synthetic(
+        tmp_path / "b.zarr", "cells", "cell_id", INTEGER_IDS, genes=second_genes
+    )
+    output = tmp_path / "output.zarr"
+
+    stdout = run_component(
+        ["--inputs", first, "--inputs", second, "--output", str(output)] + extra_args
+    )
+
+    assert sd.read_zarr(output)["table"].n_vars == n_vars
+    has_warning = "do not share any variables" in stdout.decode("utf-8")
+    assert has_warning == (n_vars == 0)
+
+
+@pytest.mark.parametrize("n_inputs", [1, 2])
+def test_output_table_exists(run_component, tmp_path, n_inputs):
+    """--output_table must not replace another table."""
+    path = write_synthetic(tmp_path / "a.zarr", "cells", "cell_id", INTEGER_IDS)
+    inputs = write_with_extra_table(path, tmp_path / "inputs.zarr")
+    output_table = "extra" if n_inputs == 1 else "extra-inputs_2"
+
+    with pytest.raises(subprocess.CalledProcessError) as err:
+        run_component(
+            ["--inputs", str(inputs)] * n_inputs
+            + ["--output", str(tmp_path / "output.zarr")]
+            + ["--output_table", output_table]
+        )
+    stdout = err.value.stdout.decode("utf-8")
+    assert f"already has an element '{output_table}'" in stdout
+
+
+def test_output_table_replaces_removed_sample_table(run_component, tmp_path):
+    """--output_table can have the name of a sample table that is not added."""
+    path = write_synthetic(tmp_path / "a.zarr", "cells", "cell_id", INTEGER_IDS)
+    output = tmp_path / "output.zarr"
+
+    run_component(
+        ["--inputs", path, "--inputs", path, "--output", str(output)]
+        + ["--output_table", "table-a", "--add_sample_tables", "false"]
+    )
+
+    assert list(sd.read_zarr(output).tables) == ["table-a"]
 
 
 def test_same_instance_key_is_kept(run_component, tmp_path):

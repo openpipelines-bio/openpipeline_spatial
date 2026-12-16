@@ -79,6 +79,15 @@ def check_table(sdata, table_name, input_path):
         )
 
 
+def check_output_table(sdata, table_name):
+    """Raise an error if the output table would replace another element."""
+    if table_name in sdata:
+        raise ValueError(
+            f"The output already has an element '{table_name}'. Use --output_table to "
+            "set another name for the concatenated table."
+        )
+
+
 def check_annotated_tables(sdata, input_path):
     """Raise an error if a table does not annotate an element.
 
@@ -292,6 +301,8 @@ def main(par):
         name = par["sample_names"][0]
         sdata = sd.read_zarr(par["inputs"][0])
         check_table(sdata, par["input_table"][0], par["inputs"][0])
+        if par["output_table"] != par["input_table"][0]:
+            check_output_table(sdata, par["output_table"])
 
         logger.info("Applying table merge settings via anndata.concat…")
         original_attrs = sdata[par["input_table"][0]].uns.get("spatialdata_attrs")
@@ -397,6 +408,7 @@ def main(par):
 
     logger.info("Concatenating SpatialData objects…")
     concatenated = sd.concatenate(sdatas, concatenate_tables=False)
+    check_output_table(concatenated, par["output_table"])
 
     # sd.concatenate loses the attrs if the inputs are a dictionary, so they are
     # merged as the uns of empty AnnData objects, which uses the same strategies
@@ -448,6 +460,13 @@ def main(par):
         index_unique="-",
         pairwise=par["anndata_pairwise"],
     )
+
+    if output_table.n_vars == 0:
+        logger.warning(
+            "The concatenated table has no variables (genes) because the main tables "
+            "do not share any variables. Check that the variable names have the same "
+            "format, or use --anndata_join outer."
+        )
 
     # The table is validated when it is added to the SpatialData object, so the
     # merged metadata must be replaced first
