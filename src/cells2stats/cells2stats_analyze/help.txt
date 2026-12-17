@@ -1,0 +1,127 @@
+```sh
+cells2stats analyze --help
+```
+
+Usage:
+        cells2stats analyze [OPTIONS] RUN_DIRECTORY
+
+analyze - Process run data to generate a spatial data object, detailed cell statistics, and html qc reports.
+          For detailed information on outputs see https://docs.elembio.io/docs/cells2stats/outputs.
+
+positional arguments:
+        RUN_DIRECTORY               Location of run directory
+
+optional arguments:
+
+General:
+        --help, -h                      Print usage statement and exit
+        --version, -v                   Display cells2stats version and exit
+        --log-level, -l LEVEL           Minimum log level. Valid values are debug, info, warning, and error. Default is info
+        --num-threads, -j THREADS       Number of threads. Default is 1
+        --python, -P PATH               Path to python executable used for python-backed steps. Default is /usr/bin/python3
+                                        (or C2S_PYTHON when set)
+
+Output:
+        --output, -o DIRECTORY          Location to save output. Default is RUN_DIRECTORY/Cytoprofiling/<timestamp>
+
+Remote I/O:
+        --input-remote, -i REMOTE       Rclone remote name for remote input paths
+        --output-remote, -r REMOTE      Rclone remote name for remote output paths
+        --verbose-transfer, -T          For remote transfers, print to stdout the name of every file downloaded/uploaded. Default is off
+
+Input:
+        --panel, -p PANEL               Local or remote path to panel JSON
+        --run-manifest, -R MANIFEST     Local or remote path to run manifest. Valid values are paths with extension .csv or .json
+        --tca-manifest, -M              Local or remote path to target cell assignment manifest. Valid values are paths with extension .csv or .json
+        --segmentation, -S PATH         Custom cell segmentation directory. With --process-segmentation this is the write
+                                        destination (default OUTPUT_DIRECTORY/CellSegmentation). Without it, an alternate
+                                        read location for existing masks. A remote PATH is staged into a temporary
+                                        directory; the run directory is never modified
+        --spatialdata-metadata-file PATH
+                                        Additional file to archive in the SpatialData output metadata/ directory.
+                                        Repeatable; forwarded to build-spatialdata --metadata-file
+
+Filters:
+        --batch, -b BATCH               Restrict analysis to batch(es) that match comma delimited list (e.g. -b B01,B02,B03)
+        --well, -w WELL                 Restrict analysis to well location(s) that match comma delimited list (e.g. -w A1,A2,B2)
+        --tile, -t REGEX                Restrict analysis to tiles that match REGEX
+        --filter-mask MASK              Custom pass-filter mask with batch-scoped segments (e.g. B01:N4Y*-B02:YN*).
+                                        A named batch has pass-filter status computed from quality scores (at most one
+                                        cycle below threshold 6). Batches not named continue to use BaseCalling/Filter/.
+
+File handling:
+        --error-on-missing, -m          Terminate execution for a missing file. When off, missing files are skipped and execution continues. Default is off
+        --no-error-on-invalid, -n       Skip invalid files and continue execution. When off, execution is terminated for an invalid file. Default is off
+
+CellProfiler:
+        --cellprofiler, -c PATH         Path to cellprofiler utility
+        --skip-cellprofiler, -s         Skip execution of cellprofiler. Default is off
+
+Reporting:
+        --max-unassigned, -u MAX        Limit to the number of unassigned sequences to report. Valid values are integers from 1 to 10,000. Default is 30
+        --skip-qc-report                Skip generation of the qc_report.html QC report. Default is off
+
+Imaging targets:
+        --process-imaging-targets       Reprocess _Raw projection tiles (illumination correction + affine warp) into corrected
+                                        canonical projection TIFFs before analysis. Corrected tiles are written to
+                                        OUTPUT_DIRECTORY/Projection and used for the rest of the run; the run directory's
+                                        Projection/ is never modified. The resolved projection destination must not
+                                        already exist. Default is off
+        --projection-dir DIRECTORY      Alternate directory of projection images to analyze instead of RUN_DIRECTORY/Projection.
+                                        May be a local path, a symbolic link, an s3:// or gs:// URL, or a path used with
+                                        --input-remote. Any imaging target missing from this directory (no {batch}_{target}.json
+                                        present) is populated by copying that target's projections from RUN_DIRECTORY/Projection.
+                                        With --process-imaging-targets, this is the resolved projection destination and
+                                        must not already exist
+        --disable-per-batch-background  Do not quantify or export per-batch background intensity features (Bkg_RED / Bkg_GRN),
+                                        and do not reprocess their projections when --process-imaging-targets is set.
+                                        By default per-batch background is processed. Per-target background (Bkg_{target}) is
+                                        enabled separately when RecipeValues.SavePerTargetBkgImages is true in RunParameters.json.
+        --enable-illumination-correction
+                                        With --process-imaging-targets, force illumination correction on for every imaging
+                                        target and enabled background (ignoring Panel Analyses and RecipeValues). Mutually
+                                        exclusive with --disable-illumination-correction. Requires --process-imaging-targets.
+        --disable-illumination-correction
+                                        With --process-imaging-targets, force illumination correction off for every target
+                                        (ignoring Panel Analyses and RecipeValues). Mutually exclusive with
+                                        --enable-illumination-correction. Requires --process-imaging-targets.
+
+Segmentation:
+        --process-segmentation          Run Cellpose segmentation before analysis
+        --cell-segmentation-model NAME   Model name, cell type, local model path, or an s3:// or gs:// URL of a
+                                        model file. A remote URL must be fully qualified; a bare name is always
+                                        treated as a model name, never as an --input-remote path.
+        --nuclear-segmentation-model NAME
+                                        Nuclear model name, local path, or fully qualified s3:// or gs:// URL.
+                                        Default is the cell-line nuclear model. An explicit value is never overridden
+        --cellpose-models-directory DIR  Cellpose model directory. Must be local: named nuclear models are
+                                        always resolved from here, even when --cell-segmentation-model or
+                                        --nuclear-segmentation-model is remote. Default is /cellpose_models
+        --cell-boundary-target NAME      Override AnalysisSettings.CellBoundaryTarget
+        --nuclear-target NAME            Override AnalysisSettings.NuclearTarget
+        --supplementary-cell-boundary-target NAME
+                                        Override the optional third segmentation channel; NA/none disables it
+        --use-corrected-projections-for-segmentation
+                                        Segment corrected projections instead of raw projections
+        --use-cellpose-normalization     Skip regional tile normalization and let Cellpose normalize internally.
+        --cell-diameter FLOAT            Override the run-manifest cell diameter
+
+OPS:
+        --bases2fastq, -B PATH          Path to bases2fastq binary used for fastq generation during OPS analysis. Default is bases2fastq
+        --bowtie PATH                   Path to bowtie (v1) binary used in OPS analysis. Default is bowtie
+        --bowtie-build PATH             Path to bowtie-build binary used in OPS analysis. Default is bowtie-build
+        --samtools PATH                 Path to samtools binary used in OPS analysis. Default is samtools
+        --generate-specialized-targeted-bams
+                                        Output concatenated BAM files from specialized targeted (OPS) alignment, one per well per target site. Default is off
+        --specialized-targeted-min-query-length LENGTH
+                                        Minimum query-length gate (in bases) for specialized targeted alignments.
+                                        Applies to all target sites. If the value exceeds a given target's mask sequence length, a warning is logged
+                                        per tile and the value is clamped to that mask sequence length. Valid values are integers from 12 to the
+                                        per-site mask sequence length. Default per site is 60% of the guide (spacer) sequence length
+                                        (integer: guideLen*3/5), floored at 12; for a guide shorter than 12 bases the default is the
+                                        guide length itself.
+        --target-mismatch-threshold N   Override OPS adjusted-NM acceptance cap for all target sites (G-tail-adjusted NM must be <= N). Valid values are integers from 0 to 4. Default is derived as min(guideLen/5, 4) when the TCA manifest leaves TargetMismatchThreshold unset.
+
+Visualization tuning:
+        --visualization-workers N       Process worker count for visualization Stage A scan and Stage B encode.
+                                        Valid values are integers from 1 upward. Default is --num-threads
