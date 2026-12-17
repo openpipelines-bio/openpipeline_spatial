@@ -6,6 +6,12 @@ description: |
   Calculate spatial autocorrelation for genes using Moran's I or Geary's C.
   This allows identifying spatially variable genes.
 
+  Features that have the same value in every cell, such as genes that are not
+  detected in any cell, have no defined spatial autocorrelation. Their rows in
+  the result contain NaN in every column, and they are left out of the
+  multiple-testing correction (Benjamini-Hochberg). If all selected features
+  are constant, the component fails.
+
 argument_groups:
   - name: Inputs
     arguments:

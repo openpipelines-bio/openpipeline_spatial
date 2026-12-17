@@ -1,7 +1,12 @@
 import mudata as mu
+import re
+import subprocess
 import sys
+import numpy as np
 import pytest
 import pandas as pd
+import scipy.sparse as sp
+from statsmodels.stats.multitest import multipletests
 
 ## VIASH START
 meta = {
@@ -9,6 +14,16 @@ meta = {
     "executable": "./calculate_spatial_autocorrelation",
 }
 ## VIASH END
+
+# Genes of the test data: the only three that are detected, and two that are
+# zero in every cell.
+GENE_SUBSET = ["Defa5", "Igha", "Itln1", "A1cf", "A2m"]
+
+
+def constant_gene_mask(adata):
+    """Whether each gene has the same value in every cell."""
+    X = adata.X.toarray() if sp.issparse(adata.X) else np.asarray(adata.X)
+    return (X == X[0]).all(axis=0)
 
 
 def test_calculate_spatial_autocorrelation_moran(run_component, tmp_path):
@@ -58,8 +73,7 @@ def test_calculate_spatial_autocorrelation_geary(run_component, tmp_path):
     input_path = meta["resources_dir"] + "/xenium_tiny.qc.neighbors.h5mu"
     output_path = tmp_path / "output_geary.h5mu"
 
-    mdata = mu.read_h5mu(input_path)
-    genes = list(mdata.mod["rna"].var_names[:5])  # Test with first 5 genes
+    genes = GENE_SUBSET  # Test with 5 genes, 3 detected and 2 constant
     genes_str = ",".join(genes)
 
     cmd = [
@@ -155,10 +169,10 @@ def test_calculate_spatial_autocorrelation_use_all_genes(run_component, tmp_path
     mdata = mu.read_h5mu(input_path)
     adata = mdata.mod["rna"]
 
-    # Mark first 5 genes as highly variable
+    # Mark 5 genes as highly variable, 3 detected and 2 constant
     adata.var["highly_variable"] = False
     genes = list(adata.var_names)
-    for g in genes[:5]:
+    for g in GENE_SUBSET:
         adata.var.loc[g, "highly_variable"] = True
 
     mdata.write_h5mu(temp_input_path)
@@ -213,6 +227,116 @@ def test_calculate_spatial_autocorrelation_use_all_genes(run_component, tmp_path
     df_all = mdata_all.mod["rna"].uns["moranI"]
     assert len(df_all) == len(genes), (
         f"Expected all {len(genes)} genes, got {len(df_all)}"
+    )
+
+
+@pytest.mark.parametrize(
+    "mode, result_key, stat",
+    [("moran", "moranI", "I"), ("geary", "gearyC", "C")],
+)
+def test_constant_genes(run_component, tmp_path, mode, result_key, stat):
+    """Constant genes are reported with NaN in every column, and the p-values of
+    the other genes are corrected over those genes only."""
+    input_path = meta["resources_dir"] + "/xenium_tiny.qc.neighbors.h5mu"
+    output_path = tmp_path / f"output_constant_{mode}.h5mu"
+
+    adata_in = mu.read_h5mu(input_path).mod["rna"]
+    assert "highly_variable" not in adata_in.var, "All genes should be selected."
+    constant = adata_in.var_names[constant_gene_mask(adata_in)]
+    assert 0 < len(constant) < adata_in.n_vars, (
+        "Test data should contain constant and non-constant genes."
+    )
+
+    run_component(
+        [
+            "--input",
+            str(input_path),
+            "--output",
+            str(output_path),
+            "--mode",
+            mode,
+            "--n_perms",
+            "10",
+        ]
+    )
+
+    df = mu.read_h5mu(output_path).mod["rna"].uns[result_key]
+    assert set(df.index) == set(adata_in.var_names), (
+        "Every gene should have a row in the result."
+    )
+    assert df.loc[constant].isna().all().all(), (
+        "Constant genes should have NaN in every column."
+    )
+
+    tested = df.drop(index=constant)
+    assert tested[stat].notna().all(), (
+        f"Non-constant genes should have a '{stat}' score."
+    )
+    for pval_column in ["pval_norm", "pval_z_sim", "pval_sim"]:
+        expected = multipletests(tested[pval_column], method="fdr_bh")[1]
+        np.testing.assert_allclose(
+            tested[f"{pval_column}_fdr_bh"],
+            expected,
+            err_msg=f"{pval_column} should be corrected over the non-constant genes.",
+        )
+
+
+def test_constant_obs_feature(run_component, tmp_path):
+    """With --attr obs, a constant .obs column is reported with NaN."""
+    input_path = meta["resources_dir"] + "/xenium_tiny.qc.neighbors.h5mu"
+    temp_input_path = tmp_path / "xenium_tiny_constant_obs.h5mu"
+    output_path = tmp_path / "output_constant_obs.h5mu"
+
+    mdata = mu.read_h5mu(input_path)
+    mdata.mod["rna"].obs["constant_feature"] = 1.0
+    mdata.write_h5mu(temp_input_path)
+
+    features = ["total_counts", "cell_area", "constant_feature"]
+    run_component(
+        [
+            "--input",
+            str(temp_input_path),
+            "--output",
+            str(output_path),
+            "--mode",
+            "moran",
+            "--attr",
+            "obs",
+            "--input_genes",
+            ",".join(features),
+            "--n_perms",
+            "10",
+        ]
+    )
+
+    df = mu.read_h5mu(output_path).mod["rna"].uns["moranI"]
+    assert set(df.index) == set(features)
+    assert df.loc["constant_feature"].isna().all(), (
+        "The constant .obs column should have NaN in every column."
+    )
+    tested = df.drop(index="constant_feature")
+    assert tested.notna().all().all(), (
+        "The non-constant .obs columns should have no NaN values."
+    )
+
+
+def test_only_constant_genes(run_component, tmp_path):
+    """Selecting only constant genes fails with a clear message."""
+    input_path = meta["resources_dir"] + "/xenium_tiny.qc.neighbors.h5mu"
+    with pytest.raises(subprocess.CalledProcessError) as err:
+        run_component(
+            [
+                "--input",
+                str(input_path),
+                "--output",
+                str(tmp_path / "output.h5mu"),
+                "--input_genes",
+                "A1cf,A2m",
+            ]
+        )
+    assert re.search(
+        r"All 2 selected features have the same value in every cell",
+        err.value.stdout.decode("utf-8"),
     )
 
 
